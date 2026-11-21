@@ -42,7 +42,7 @@ describe('Payroll access', function (): void {
     test('setup changes need the manage permission', function (): void {
         [$user] = payrollUser(['payroll.view']);
 
-        $this->actingAs($user)->post(route('payroll.setup.groups.store'), ['name' => 'Staff', 'currency' => 'GHS', 'rule_pack' => 'manual'])->assertForbidden();
+        $this->actingAs($user)->post(route('payroll.setup.groups.store'), ['name' => 'Staff', 'currency' => 'GHS', 'rule_pack' => 'manual', 'basis' => 'salaried'])->assertForbidden();
         expect(PayGroup::query()->count())->toBe(0);
     });
 
@@ -65,7 +65,7 @@ describe('Payroll setup screens', function (): void {
     test('a manager sets up a group, an item and an employee', function (): void {
         [$user, $tenant] = payrollUser(['payroll.view', 'payroll.manage']);
 
-        $this->actingAs($user)->post(route('payroll.setup.groups.store'), ['name' => 'Monthly staff', 'currency' => 'ghs', 'rule_pack' => 'manual', 'separate_approver' => 1])->assertSessionHas('success');
+        $this->actingAs($user)->post(route('payroll.setup.groups.store'), ['name' => 'Monthly staff', 'currency' => 'ghs', 'rule_pack' => 'manual', 'basis' => 'salaried', 'separate_approver' => 1])->assertSessionHas('success');
         $group = PayGroup::query()->firstOrFail();
         expect($group->currency)->toBe('GHS')->and($group->separate_approver)->toBeTrue();
 
@@ -84,9 +84,9 @@ describe('Payroll setup screens', function (): void {
         payGroup($tenant, 'Staff');
         payItem($tenant, 'PEN', 'deduction', 'fixed', 100);
 
-        $this->actingAs($user)->post(route('payroll.setup.groups.store'), ['name' => 'Staff', 'currency' => 'GHS', 'rule_pack' => 'manual'])->assertSessionHas('error');
+        $this->actingAs($user)->post(route('payroll.setup.groups.store'), ['name' => 'Staff', 'currency' => 'GHS', 'rule_pack' => 'manual', 'basis' => 'salaried'])->assertSessionHas('error');
         $this->actingAs($user)->post(route('payroll.setup.items.store'), ['code' => 'pen', 'name' => 'Again', 'kind' => 'deduction', 'calc' => 'fixed', 'base' => 'basic', 'amount' => 1])->assertSessionHas('error');
-        $this->actingAs($user)->post(route('payroll.setup.groups.store'), ['name' => 'Other', 'currency' => 'GHS', 'rule_pack' => 'martian'])->assertSessionHasErrors('rule_pack');
+        $this->actingAs($user)->post(route('payroll.setup.groups.store'), ['name' => 'Other', 'currency' => 'GHS', 'rule_pack' => 'martian', 'basis' => 'salaried'])->assertSessionHasErrors('rule_pack');
         expect(PayGroup::query()->count())->toBe(1)->and(PayItem::query()->count())->toBe(1);
     });
 
@@ -97,7 +97,7 @@ describe('Payroll setup screens', function (): void {
         payItem($tenant, 'PEN', 'deduction', 'fixed', 100);
         $levy = payItem($tenant, 'LEVY', 'deduction', 'fixed', 100);
 
-        $this->actingAs($user)->put(route('payroll.setup.groups.update', $casuals->uuid), ['name' => 'Staff', 'currency' => 'GHS', 'rule_pack' => 'manual'])->assertSessionHas('error');
+        $this->actingAs($user)->put(route('payroll.setup.groups.update', $casuals->uuid), ['name' => 'Staff', 'currency' => 'GHS', 'rule_pack' => 'manual', 'basis' => 'salaried'])->assertSessionHas('error');
         $this->actingAs($user)->put(route('payroll.setup.items.update', $levy->uuid), ['code' => 'pen', 'name' => 'Levy', 'kind' => 'deduction', 'calc' => 'fixed', 'base' => 'basic', 'amount' => 1])->assertSessionHas('error');
         $this->actingAs($user)->put(route('payroll.setup.items.update', $levy->uuid), ['code' => 'levy', 'name' => 'Levy', 'kind' => 'deduction', 'calc' => 'fixed', 'base' => 'basic', 'amount' => 2])->assertSessionHas('success');
         expect($levy->refresh()->value)->toBe(200)->and($casuals->refresh()->name)->toBe('Casuals');

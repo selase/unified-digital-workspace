@@ -6,6 +6,7 @@ namespace App\Modules\Payroll\Providers;
 
 use App\Modules\Concerns\ModuleServiceProvider;
 use App\Modules\Payroll\RulePacks\RulePackRegistry;
+use App\Modules\Payroll\Services\TimesheetPayInput;
 
 final class PayrollServiceProvider extends ModuleServiceProvider
 {
@@ -22,6 +23,7 @@ final class PayrollServiceProvider extends ModuleServiceProvider
     protected function registerBindings(): void
     {
         $this->app->singleton(RulePackRegistry::class);
+        $this->app->tag([TimesheetPayInput::class], 'payroll.pay-inputs');
     }
 
     protected function bootModule(): void

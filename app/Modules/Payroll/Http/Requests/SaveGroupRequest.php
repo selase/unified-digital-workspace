@@ -22,6 +22,9 @@ final class SaveGroupRequest extends FormRequest
             'name' => ['required', 'string', 'max:120'],
             'currency' => ['required', 'string', 'size:3'],
             'rule_pack' => ['required', Rule::in(app(RulePackRegistry::class)->keys())],
+            'basis' => ['required', Rule::in(['salaried', 'hourly'])],
+            'overtime_hours' => ['nullable', 'numeric', 'min:1', 'max:168'],
+            'overtime_percent' => ['nullable', 'numeric', 'min:100', 'max:500'],
             'separate_approver' => ['sometimes', 'boolean'],
             'is_active' => ['sometimes', 'boolean'],
         ];
@@ -34,6 +37,8 @@ final class SaveGroupRequest extends FormRequest
             'name.required' => 'Give the pay group a name.',
             'currency.size' => 'Use a three-letter currency code such as GHS or USD.',
             'rule_pack.in' => 'Choose one of the available rule packs.',
+            'basis.in' => 'Choose salaried or hourly.',
+            'overtime_percent.min' => 'Overtime pays at least 100% of the hourly rate.',
         ];
     }
 }

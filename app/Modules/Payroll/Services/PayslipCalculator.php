@@ -15,6 +15,7 @@ use App\Modules\Payroll\RulePacks\PackContext;
 use App\Modules\Payroll\RulePacks\RulePack;
 use App\Modules\Payroll\Support\LineItem;
 use App\Modules\Payroll\Support\Money;
+use App\Modules\Payroll\Support\PayInput;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 
@@ -28,19 +29,25 @@ final class PayslipCalculator
      * @param  Collection<int, PayItem>  $autoItems  Active items that apply to everyone in the pay group.
      * @param  Collection<int, EmployeeItem>  $assigned  This employee's own item assignments.
      * @param  Collection<int, Adjustment>  $adjustments  This employee's one-off adjustments in this run.
+     * @param  list<PayInput>  $inputs  Earnings from outside payroll, such as timesheet hours.
      * @return array{items: list<LineItem>, gross: int, deductions: int, net: int, employer: int, warning: string|null}
      */
-    public function calculate(PayrollRun $run, Employee $employee, PayProfile $profile, RulePack $pack, Collection $autoItems, Collection $assigned, Collection $adjustments): array
+    public function calculate(PayrollRun $run, Employee $employee, PayProfile $profile, RulePack $pack, Collection $autoItems, Collection $assigned, Collection $adjustments, array $inputs = []): array
     {
         $items = [];
+        $warnings = [];
         $basic = 0;
 
         if ($run->kind === PayrollRun::REGULAR) {
-            $basic = $profile->basic_override ?? Money::fromDecimal($employee->getBaseSalary());
+            $basic = $run->group->basis === 'salaried' ? ($profile->basic_override ?? Money::fromDecimal($employee->getBaseSalary())) : 0;
             if ($basic > 0) {
                 $items[] = new LineItem('BASIC', 'Basic pay', PayItem::EARNING, 'basic', $basic, taxable: true, pensionable: true);
             }
             array_push($items, ...$this->allowances($employee, $run->period_start, $run->period_end));
+            foreach ($inputs as $input) {
+                array_push($items, ...$input->items);
+                array_push($warnings, ...$input->warnings);
+            }
         }
 
         $assignedByItem = $assigned->keyBy('item_id');
@@ -89,8 +96,20 @@ final class PayslipCalculator
 
         return [
             'items' => $items, 'gross' => $gross, 'deductions' => $deductions, 'net' => $net, 'employer' => $employer,
-            'warning' => $net < 0 ? ($run->kind === PayrollRun::ADJUSTMENT ? 'Net is negative: recover this from future pay.' : 'Net pay is negative.') : ($gross === 0 ? 'No pay for this period.' : null),
+            'warning' => $this->warning($net, $gross, $run, $warnings),
         ];
+    }
+
+    /** @param list<string> $warnings */
+    private function warning(int $net, int $gross, PayrollRun $run, array $warnings): ?string
+    {
+        if ($net < 0) {
+            array_unshift($warnings, $run->kind === PayrollRun::ADJUSTMENT ? 'Net is negative: recover this from future pay.' : 'Net pay is negative.');
+        } elseif ($gross === 0) {
+            array_unshift($warnings, 'No pay for this period.');
+        }
+
+        return $warnings === [] ? null : implode(' ', $warnings);
     }
 
     /** @return list<LineItem> */

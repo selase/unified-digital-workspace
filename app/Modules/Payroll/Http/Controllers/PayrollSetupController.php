@@ -48,6 +48,7 @@ final class PayrollSetupController extends Controller
 
         PayGroup::query()->create([
             'tenant_id' => $tenantId, 'name' => $data['name'], 'currency' => mb_strtoupper($data['currency']), 'rule_pack' => $data['rule_pack'],
+            ...$this->timeSettings($request),
             'separate_approver' => $request->boolean('separate_approver', true), 'is_active' => true,
         ]);
 
@@ -62,6 +63,7 @@ final class PayrollSetupController extends Controller
         }
         $model->update([
             'name' => $request->validated('name'), 'currency' => mb_strtoupper($request->validated('currency')), 'rule_pack' => $request->validated('rule_pack'),
+            ...$this->timeSettings($request),
             'separate_approver' => $request->boolean('separate_approver'), 'is_active' => $request->boolean('is_active', true),
         ]);
 
@@ -110,6 +112,16 @@ final class PayrollSetupController extends Controller
         );
 
         return back()->with('success', $employee->first_name.' '.$employee->last_name.' is set up for '.$group->name.'.');
+    }
+
+    /** @return array{basis: string, overtime_after_minutes: int|null, overtime_rate: int} */
+    private function timeSettings(SaveGroupRequest $request): array
+    {
+        return [
+            'basis' => $request->validated('basis'),
+            'overtime_after_minutes' => $request->filled('overtime_hours') ? (int) round(((float) $request->input('overtime_hours')) * 60) : null,
+            'overtime_rate' => $request->filled('overtime_percent') ? (int) round(((float) $request->input('overtime_percent')) * 100) : 15000,
+        ];
     }
 
     /** @return array<string, mixed> */

@@ -18,6 +18,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $name
  * @property string $currency
  * @property string $rule_pack
+ * @property string $basis salaried, or hourly (paid from approved timesheets)
+ * @property int|null $overtime_after_minutes Weekly minutes after which hours are paid as overtime.
+ * @property int $overtime_rate Overtime pay as basis points of the hourly rate: 15000 is time and a half.
  * @property bool $separate_approver When true, whoever calculates a run cannot also approve it.
  * @property bool $is_active
  */
@@ -28,7 +31,7 @@ final class PayGroup extends Model
 
     protected $table = 'payroll_pay_groups';
 
-    protected $fillable = ['tenant_id', 'name', 'currency', 'rule_pack', 'separate_approver', 'is_active'];
+    protected $fillable = ['tenant_id', 'name', 'currency', 'rule_pack', 'basis', 'overtime_after_minutes', 'overtime_rate', 'separate_approver', 'is_active'];
 
     /** @return HasMany<PayProfile, $this> */
     public function profiles(): HasMany
@@ -39,6 +42,6 @@ final class PayGroup extends Model
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['separate_approver' => 'boolean', 'is_active' => 'boolean'];
+        return ['separate_approver' => 'boolean', 'is_active' => 'boolean', 'overtime_after_minutes' => 'integer', 'overtime_rate' => 'integer'];
     }
 }

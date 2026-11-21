@@ -24,15 +24,18 @@
             @forelse($groups as $group)
                 <li class="rounded-lg bg-muted/30 p-3">
                     @if($canManage)
-                        <form method="POST" action="{{ route('payroll.setup.groups.update', $group->uuid) }}" class="grid gap-2 sm:grid-cols-6 sm:items-end">
+                        <form method="POST" action="{{ route('payroll.setup.groups.update', $group->uuid) }}" class="grid gap-2 sm:grid-cols-4 sm:items-end">
                             @csrf @method('PUT')
                             <label class="grid gap-1 text-xs sm:col-span-2">Name<input name="name" value="{{ $group->name }}" class="kt-input" required></label>
                             <label class="grid gap-1 text-xs">Currency<input name="currency" value="{{ $group->currency }}" maxlength="3" class="kt-input" required></label>
                             <label class="grid gap-1 text-xs">Rule pack<select name="rule_pack" class="kt-input">@foreach($packs as $key => $label)<option value="{{ $key }}" @selected($group->rule_pack === $key)>{{ $label }}</option>@endforeach</select></label>
+                            <label class="grid gap-1 text-xs">Paid by<select name="basis" class="kt-input"><option value="salaried" @selected($group->basis === 'salaried')>Salary</option><option value="hourly" @selected($group->basis === 'hourly')>Approved timesheet hours</option></select></label>
+                            <label class="grid gap-1 text-xs">Overtime after (h/week)<input name="overtime_hours" type="number" step="0.5" min="1" max="168" value="{{ $group->overtime_after_minutes ? $group->overtime_after_minutes / 60 : '' }}" class="kt-input"></label>
+                            <label class="grid gap-1 text-xs">Overtime pays (%)<input name="overtime_percent" type="number" step="1" min="100" max="500" value="{{ $group->overtime_rate / 100 }}" class="kt-input"></label>
                             <div class="grid gap-1 text-xs"><label><input type="checkbox" name="separate_approver" value="1" @checked($group->separate_approver)> Separate approver</label><label><input type="checkbox" name="is_active" value="1" @checked($group->is_active)> Active</label></div>
                             <button class="kt-btn kt-btn-outline kt-btn-sm" type="submit">Save</button>
                         </form>
-                        <div class="mt-1 text-xs text-muted-foreground">{{ $group->profiles_count }} employee(s)</div>
+                        <div class="mt-1 text-xs text-muted-foreground">{{ $group->profiles_count }} employee(s){{ $group->basis === 'hourly' ? ' · hourly rates are set per employee below' : '' }}</div>
                     @else
                         {{ $group->name }} · {{ $group->currency }} · {{ $packs[$group->rule_pack] ?? $group->rule_pack }} · {{ $group->profiles_count }} employee(s)
                     @endif
@@ -47,6 +50,9 @@
                 <label class="grid gap-1 text-xs sm:col-span-2">New pay group<input name="name" required class="kt-input" placeholder="e.g. Monthly staff"></label>
                 <label class="grid gap-1 text-xs">Currency<input name="currency" value="GHS" maxlength="3" required class="kt-input"></label>
                 <label class="grid gap-1 text-xs">Rule pack<select name="rule_pack" class="kt-input">@foreach($packs as $key => $label)<option value="{{ $key }}">{{ $label }}</option>@endforeach</select></label>
+                <label class="grid gap-1 text-xs">Paid by<select name="basis" class="kt-input"><option value="salaried">Salary</option><option value="hourly">Approved timesheet hours</option></select></label>
+                <label class="grid gap-1 text-xs">Overtime after (h/week)<input name="overtime_hours" type="number" step="0.5" min="1" max="168" class="kt-input" placeholder="None"></label>
+                <label class="grid gap-1 text-xs">Overtime pays (%)<input name="overtime_percent" type="number" step="1" min="100" max="500" value="150" class="kt-input"></label>
                 <div class="grid gap-1"><label class="text-xs"><input type="checkbox" name="separate_approver" value="1" checked> Separate approver</label><button class="kt-btn kt-btn-primary kt-btn-sm" type="submit">Add</button></div>
             </form>
         @endif
@@ -87,24 +93,25 @@
     <div class="kt-card"><div class="kt-card-content">
         <h2 class="mb-3 text-sm font-semibold">Who is paid</h2>
         <div class="mb-4 overflow-x-auto"><table class="w-full text-left text-sm">
-            <thead><tr class="text-muted-foreground"><th class="py-2 pr-4">Employee</th><th class="py-2 pr-4">Pay group</th><th class="py-2 pr-4">Basic pay</th><th class="py-2 pr-4">Payable</th></tr></thead>
+            <thead><tr class="text-muted-foreground"><th class="py-2 pr-4">Employee</th><th class="py-2 pr-4">Pay group</th><th class="py-2 pr-4">Basic pay</th><th class="py-2 pr-4">Hourly rate</th><th class="py-2 pr-4">Payable</th></tr></thead>
             <tbody>
             @forelse($profiles as $profile)
                 <tr class="border-t border-border/40">
                     <td class="py-2 pr-4">{{ $profile->employee?->first_name }} {{ $profile->employee?->last_name }}</td><td class="py-2 pr-4">{{ $profile->group?->name }}</td>
-                    <td class="py-2 pr-4">{{ $profile->basic_override !== null ? Money::format($profile->basic_override, $profile->group?->currency ?? 'GHS') : 'From salary step' }}</td><td class="py-2 pr-4">{{ $profile->is_payable ? 'Yes' : 'No' }}</td>
+                    <td class="py-2 pr-4">{{ $profile->basic_override !== null ? Money::format($profile->basic_override, $profile->group?->currency ?? 'GHS') : 'From salary step' }}</td><td class="py-2 pr-4">{{ $profile->hourly_rate !== null ? Money::format($profile->hourly_rate, $profile->group?->currency ?? 'GHS') : '—' }}</td><td class="py-2 pr-4">{{ $profile->is_payable ? 'Yes' : 'No' }}</td>
                 </tr>
             @empty
-                <tr><td colspan="4" class="py-4 text-center text-muted-foreground">No one is set up for payroll yet.</td></tr>
+                <tr><td colspan="5" class="py-4 text-center text-muted-foreground">No one is set up for payroll yet.</td></tr>
             @endforelse
             </tbody>
         </table></div>
         @if($canManage)
-            <form method="POST" action="{{ route('payroll.setup.profiles.save') }}" class="grid gap-3 text-sm sm:grid-cols-5 sm:items-end">
+            <form method="POST" action="{{ route('payroll.setup.profiles.save') }}" class="grid gap-3 text-sm sm:grid-cols-6 sm:items-end">
                 @csrf
                 <label class="grid gap-1 text-xs">Employee<select name="employee_id" required class="kt-input"><option value="">Choose…</option>@foreach($employees as $employee)<option value="{{ $employee->id }}">{{ $employee->first_name }} {{ $employee->last_name }}</option>@endforeach</select></label>
                 <label class="grid gap-1 text-xs">Pay group<select name="pay_group_id" required class="kt-input">@foreach($groups as $group)<option value="{{ $group->id }}">{{ $group->name }}</option>@endforeach</select></label>
                 <label class="grid gap-1 text-xs">Basic pay override (leave empty to use the salary step)<input name="basic_override" type="number" step="0.01" min="0" class="kt-input"></label>
+                <label class="grid gap-1 text-xs">Hourly rate (hourly groups)<input name="hourly_rate" type="number" step="0.01" min="0" class="kt-input"></label>
                 <label class="text-xs"><input type="checkbox" name="is_payable" value="1" checked> Payable</label>
                 <button class="kt-btn kt-btn-primary" type="submit">Save</button>
             </form>

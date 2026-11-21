@@ -16,8 +16,10 @@ use App\Modules\Payroll\Models\RunLine;
 use App\Modules\Payroll\Models\RunLineItem;
 use App\Modules\Payroll\RulePacks\RulePackRegistry;
 use App\Modules\Payroll\Support\LineItem;
+use App\Modules\Payroll\Support\PayInputProvider;
 use Carbon\CarbonInterface;
 use DomainException;
+use Illuminate\Container\Attributes\Tag;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -26,7 +28,12 @@ use Illuminate\Support\Facades\DB;
  */
 final class PayrollRunService
 {
-    public function __construct(private readonly PayslipCalculator $calculator, private readonly RulePackRegistry $packs) {}
+    /** @param iterable<PayInputProvider> $inputProviders */
+    public function __construct(
+        private readonly PayslipCalculator $calculator,
+        private readonly RulePackRegistry $packs,
+        #[Tag('payroll.pay-inputs')] private readonly iterable $inputProviders = [],
+    ) {}
 
     public function create(PayGroup $group, CarbonInterface $start, CarbonInterface $end, CarbonInterface $payDate, ?string $actor = null): PayrollRun
     {
@@ -191,9 +198,13 @@ final class PayrollRunService
         $computed = [];
         foreach ($profiles as $profile) {
             $employee = $profile->employee;
+            $inputs = [];
+            foreach ($this->inputProviders as $provider) {
+                $inputs[] = $provider->inputFor($run, $employee, $profile);
+            }
             $computed[] = [
                 'employee' => $employee,
-                'result' => $this->calculator->calculate($run, $employee, $profile, $pack, $autoItems, $assigned->get($employee->id, collect()), $adjustments->get($employee->id, collect())),
+                'result' => $this->calculator->calculate($run, $employee, $profile, $pack, $autoItems, $assigned->get($employee->id, collect()), $adjustments->get($employee->id, collect()), $inputs),
             ];
         }
 
