@@ -1,0 +1,220 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Payroll\Services;
+
+use App\Modules\Payroll\Models\Adjustment;
+use App\Modules\Payroll\Models\EmployeeItem;
+use App\Modules\Payroll\Models\PayGroup;
+use App\Modules\Payroll\Models\PayItem;
+use App\Modules\Payroll\Models\PayProfile;
+use App\Modules\Payroll\Models\PayrollRun;
+use App\Modules\Payroll\Models\RunEvent;
+use App\Modules\Payroll\Models\RunLine;
+use App\Modules\Payroll\Models\RunLineItem;
+use App\Modules\Payroll\RulePacks\RulePackRegistry;
+use Carbon\CarbonInterface;
+use DomainException;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Runs payroll through its lifecycle. A run is only editable while draft or calculated; once approved
+ * and locked it is a record, and corrections go in an adjustment run that references it.
+ */
+final class PayrollRunService
+{
+    public function __construct(private readonly PayslipCalculator $calculator, private readonly RulePackRegistry $packs) {}
+
+    public function create(PayGroup $group, CarbonInterface $start, CarbonInterface $end, CarbonInterface $payDate, ?string $actor = null): PayrollRun
+    {
+        if ($end->lt($start)) {
+            throw new DomainException('The period must end on or after it starts.');
+        }
+        $overlap = PayrollRun::query()->where('tenant_id', $group->tenant_id)->where('pay_group_id', $group->id)
+            ->where('kind', PayrollRun::REGULAR)->where('status', '!=', PayrollRun::CANCELLED)
+            ->whereDate('period_start', '<=', $end->toDateString())->whereDate('period_end', '>=', $start->toDateString())->exists();
+        if ($overlap) {
+            throw new DomainException('This pay group already has a payroll run that overlaps those dates. Cancel it first, or raise an adjustment run.');
+        }
+
+        return $this->open($group, $start, $end, $payDate, PayrollRun::REGULAR, null, $actor);
+    }
+
+    public function createAdjustmentRun(PayrollRun $original, CarbonInterface $payDate, ?string $actor = null): PayrollRun
+    {
+        if (! in_array($original->status, [PayrollRun::LOCKED, PayrollRun::PAID], true) || $original->kind !== PayrollRun::REGULAR) {
+            throw new DomainException('Only a locked or paid regular run can be corrected with an adjustment run.');
+        }
+
+        return $this->open($original->group, $original->period_start, $original->period_end, $payDate, PayrollRun::ADJUSTMENT, $original->id, $actor);
+    }
+
+    public function calculate(PayrollRun $run, ?string $actor = null): PayrollRun
+    {
+        $this->assertEditable($run);
+        $group = $run->group;
+        $pack = $this->packs->get($run->rule_pack);
+
+        return DB::transaction(function () use ($run, $group, $pack, $actor): PayrollRun {
+            $oldLines = RunLine::query()->where('run_id', $run->id)->pluck('id');
+            RunLineItem::query()->whereIn('line_id', $oldLines)->delete();
+            RunLine::query()->where('run_id', $run->id)->delete();
+
+            $adjustments = Adjustment::query()->where('run_id', $run->id)->get()->groupBy('employee_id');
+            $autoItems = PayItem::query()->where('tenant_id', $run->tenant_id)->where('is_active', true)->where('auto_apply', true)
+                ->where(fn ($query) => $query->whereNull('pay_group_id')->orWhere('pay_group_id', $group->id))->orderBy('id')->get();
+
+            $profiles = PayProfile::query()->where('tenant_id', $run->tenant_id)->where('pay_group_id', $group->id)->where('is_payable', true)
+                ->with(['employee.salaryStep.salaryLevel'])->get()
+                ->filter(fn (PayProfile $profile): bool => $profile->employee !== null && $profile->employee->is_active);
+            if ($run->kind === PayrollRun::ADJUSTMENT) {
+                $profiles = $profiles->filter(fn (PayProfile $profile): bool => $adjustments->has($profile->employee_id));
+            }
+            $assigned = EmployeeItem::query()->where('tenant_id', $run->tenant_id)->whereIn('employee_id', $profiles->pluck('employee_id'))->with('item')->get()->groupBy('employee_id');
+
+            $totals = ['gross' => 0, 'deductions' => 0, 'net' => 0, 'employer' => 0];
+            foreach ($profiles as $profile) {
+                $employee = $profile->employee;
+                $result = $this->calculator->calculate($run, $employee, $profile, $pack, $autoItems, $assigned->get($employee->id, collect()), $adjustments->get($employee->id, collect()));
+                $line = RunLine::query()->create([
+                    'tenant_id' => $run->tenant_id, 'run_id' => $run->id, 'employee_id' => $employee->id,
+                    'employee_name' => trim($employee->first_name.' '.$employee->last_name), 'employee_staff_id' => $employee->employee_staff_id,
+                    'gross' => $result['gross'], 'deductions' => $result['deductions'], 'net' => $result['net'], 'employer' => $result['employer'], 'warning' => $result['warning'],
+                ]);
+                foreach ($result['items'] as $item) {
+                    RunLineItem::query()->create([
+                        'line_id' => $line->id, 'code' => $item->code, 'name' => $item->name, 'kind' => $item->kind, 'source' => $item->source,
+                        'amount' => $item->amount, 'is_taxable' => $item->taxable, 'is_pensionable' => $item->pensionable,
+                    ]);
+                }
+                foreach ($totals as $key => $value) {
+                    $totals[$key] = $value + $result[$key];
+                }
+            }
+
+            $run->update([
+                'status' => PayrollRun::CALCULATED, 'total_gross' => $totals['gross'], 'total_deductions' => $totals['deductions'],
+                'total_net' => $totals['net'], 'total_employer' => $totals['employer'], 'calculated_by' => $actor, 'calculated_at' => now(),
+            ]);
+            $this->log($run, $actor, 'calculated', $profiles->count().' employee(s)');
+
+            return $run->refresh();
+        });
+    }
+
+    public function addAdjustment(PayrollRun $run, int $employeeId, string $name, string $kind, int $amount, bool $taxable, ?string $actor = null): Adjustment
+    {
+        $this->assertEditable($run);
+        if (! in_array($kind, [PayItem::EARNING, PayItem::DEDUCTION], true) || $amount <= 0) {
+            throw new DomainException('An adjustment must be an earning or a deduction with an amount above zero.');
+        }
+        if (! PayProfile::query()->where('tenant_id', $run->tenant_id)->where('pay_group_id', $run->pay_group_id)->where('employee_id', $employeeId)->exists()) {
+            throw new DomainException('That employee is not in this run\'s pay group.');
+        }
+
+        $adjustment = Adjustment::query()->create([
+            'tenant_id' => $run->tenant_id, 'run_id' => $run->id, 'employee_id' => $employeeId, 'name' => $name,
+            'kind' => $kind, 'amount' => $amount, 'is_taxable' => $taxable, 'created_by' => $actor,
+        ]);
+        $this->markStale($run, $actor, 'adjustment added: '.$name);
+
+        return $adjustment;
+    }
+
+    public function removeAdjustment(PayrollRun $run, Adjustment $adjustment, ?string $actor = null): void
+    {
+        $this->assertEditable($run);
+        if ($adjustment->run_id !== $run->id) {
+            throw new DomainException('That adjustment belongs to another run.');
+        }
+        $adjustment->delete();
+        $this->markStale($run, $actor, 'adjustment removed: '.$adjustment->name);
+    }
+
+    public function approve(PayrollRun $run, ?string $actor = null): PayrollRun
+    {
+        if ($run->status !== PayrollRun::CALCULATED) {
+            throw new DomainException('Only a calculated run can be approved. Recalculate it first if you changed anything.');
+        }
+        if ($run->group->separate_approver && $actor !== null && $actor === $run->calculated_by) {
+            throw new DomainException('This pay group needs a different person to approve the run than the one who calculated it.');
+        }
+        if (! $run->lines()->exists()) {
+            throw new DomainException('The run has no employees to pay.');
+        }
+        if ($run->lines()->where('net', '<', 0)->exists()) {
+            throw new DomainException('Fix the employees with negative net pay before approving.');
+        }
+
+        return $this->advance($run, ['status' => PayrollRun::APPROVED, 'approved_by' => $actor, 'approved_at' => now()], $actor, 'approved');
+    }
+
+    public function lock(PayrollRun $run, ?string $actor = null): PayrollRun
+    {
+        $this->assertStatus($run, PayrollRun::APPROVED, 'lock');
+
+        return $this->advance($run, ['status' => PayrollRun::LOCKED, 'locked_at' => now()], $actor, 'locked');
+    }
+
+    public function markPaid(PayrollRun $run, ?string $actor = null): PayrollRun
+    {
+        $this->assertStatus($run, PayrollRun::LOCKED, 'mark as paid');
+
+        return $this->advance($run, ['status' => PayrollRun::PAID, 'paid_at' => now()], $actor, 'paid');
+    }
+
+    public function cancel(PayrollRun $run, ?string $actor = null): PayrollRun
+    {
+        $this->assertEditable($run);
+
+        return $this->advance($run, ['status' => PayrollRun::CANCELLED], $actor, 'cancelled');
+    }
+
+    private function open(PayGroup $group, CarbonInterface $start, CarbonInterface $end, CarbonInterface $payDate, string $kind, ?int $adjusts, ?string $actor): PayrollRun
+    {
+        $run = PayrollRun::query()->create([
+            'tenant_id' => $group->tenant_id, 'pay_group_id' => $group->id, 'kind' => $kind, 'adjusts_run_id' => $adjusts,
+            'period_start' => $start->toDateString(), 'period_end' => $end->toDateString(), 'pay_date' => $payDate->toDateString(),
+            'status' => PayrollRun::DRAFT, 'currency' => $group->currency, 'rule_pack' => $group->rule_pack, 'created_by' => $actor,
+        ]);
+        $this->log($run, $actor, 'created', $kind);
+
+        return $run;
+    }
+
+    /** Pay or rules changed, so the figures on screen are out of date and the run must be calculated again. */
+    private function markStale(PayrollRun $run, ?string $actor, string $detail): void
+    {
+        $run->update(['status' => PayrollRun::DRAFT]);
+        $this->log($run, $actor, 'edited', $detail);
+    }
+
+    /** @param array<string, mixed> $attributes */
+    private function advance(PayrollRun $run, array $attributes, ?string $actor, string $action): PayrollRun
+    {
+        $run->update($attributes);
+        $this->log($run, $actor, $action);
+
+        return $run->refresh();
+    }
+
+    private function assertEditable(PayrollRun $run): void
+    {
+        if (! $run->isEditable()) {
+            throw new DomainException('A '.$run->status.' run cannot be changed. Raise an adjustment run to correct it.');
+        }
+    }
+
+    private function assertStatus(PayrollRun $run, string $status, string $action): void
+    {
+        if ($run->status !== $status) {
+            throw new DomainException('Only a '.$status.' run can be used to '.$action.'.');
+        }
+    }
+
+    private function log(PayrollRun $run, ?string $actor, string $action, ?string $detail = null): void
+    {
+        RunEvent::query()->create(['tenant_id' => $run->tenant_id, 'run_id' => $run->id, 'actor_id' => $actor, 'action' => $action, 'detail' => $detail, 'created_at' => now()]);
+    }
+}

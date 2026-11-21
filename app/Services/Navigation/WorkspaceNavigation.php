@@ -903,6 +903,27 @@ final class WorkspaceNavigation
                     ],
                 ],
             ],
+            'payroll' => [
+                'label' => 'Payroll',
+                'icon' => 'ki-filled ki-wallet',
+                'permission' => 'payroll.view',
+                'home_route' => 'payroll.index',
+                'sidebar' => [
+                    ['label' => 'Payroll runs', 'route' => 'payroll.index', 'active_patterns' => ['payroll.runs.*', 'payroll.payslips.show']],
+                    ['label' => 'Setup', 'route' => 'payroll.setup.index', 'active_patterns' => ['payroll.setup.*']],
+                    ['label' => 'My payslips', 'route' => 'payroll.payslips.mine', 'permission' => 'payroll.payslips.own'],
+                ],
+                'top_menu' => [
+                    [
+                        'label' => 'Payroll',
+                        'items' => [
+                            ['label' => 'Payroll runs', 'route' => 'payroll.index'],
+                            ['label' => 'Setup', 'route' => 'payroll.setup.index'],
+                            ['label' => 'My payslips', 'route' => 'payroll.payslips.mine', 'permission' => 'payroll.payslips.own'],
+                        ],
+                    ],
+                ],
+            ],
             'beneficiaries' => [
                 'label' => 'Beneficiaries',
                 'icon' => 'ki-filled ki-user-square',

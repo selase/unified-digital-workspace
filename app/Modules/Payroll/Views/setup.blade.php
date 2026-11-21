@@ -1,0 +1,114 @@
+@extends('layouts.metronic.app')
+
+@section('title', 'Payroll setup')
+
+@php
+    use App\Modules\Payroll\Models\PayItem;
+    use App\Modules\Payroll\Support\Money;
+    $show = fn (PayItem $item, string $currency = 'GHS'): string => $item->calc === 'percent' ? rtrim(rtrim(number_format($item->value / 100, 2), '0'), '.').'% of '.strtolower(PayItem::BASES[$item->base]) : Money::format($item->value, $currency);
+@endphp
+
+@section('content')
+<div class="flex flex-col gap-6">
+    <div>
+        <a href="{{ route('payroll.index') }}" class="text-xs text-muted-foreground">← Payroll</a>
+        <h1 class="text-xl font-bold text-foreground">Payroll setup</h1>
+        <p class="text-xs text-muted-foreground">Pay groups, the earnings and deductions that go on payslips, and who is paid under which group. Money is entered in whole currency units; percentages as percent.</p>
+    </div>
+
+    @include('payroll::partials-alerts')
+
+    <div class="kt-card"><div class="kt-card-content">
+        <h2 class="mb-3 text-sm font-semibold">Pay groups</h2>
+        <ul class="mb-4 grid gap-2 text-sm">
+            @forelse($groups as $group)
+                <li class="rounded-lg bg-muted/30 p-3">
+                    @if($canManage)
+                        <form method="POST" action="{{ route('payroll.setup.groups.update', $group->uuid) }}" class="grid gap-2 sm:grid-cols-6 sm:items-end">
+                            @csrf @method('PUT')
+                            <label class="grid gap-1 text-xs sm:col-span-2">Name<input name="name" value="{{ $group->name }}" class="kt-input" required></label>
+                            <label class="grid gap-1 text-xs">Currency<input name="currency" value="{{ $group->currency }}" maxlength="3" class="kt-input" required></label>
+                            <label class="grid gap-1 text-xs">Rule pack<select name="rule_pack" class="kt-input">@foreach($packs as $key => $label)<option value="{{ $key }}" @selected($group->rule_pack === $key)>{{ $label }}</option>@endforeach</select></label>
+                            <div class="grid gap-1 text-xs"><label><input type="checkbox" name="separate_approver" value="1" @checked($group->separate_approver)> Separate approver</label><label><input type="checkbox" name="is_active" value="1" @checked($group->is_active)> Active</label></div>
+                            <button class="kt-btn kt-btn-outline kt-btn-sm" type="submit">Save</button>
+                        </form>
+                        <div class="mt-1 text-xs text-muted-foreground">{{ $group->profiles_count }} employee(s)</div>
+                    @else
+                        {{ $group->name }} · {{ $group->currency }} · {{ $packs[$group->rule_pack] ?? $group->rule_pack }} · {{ $group->profiles_count }} employee(s)
+                    @endif
+                </li>
+            @empty
+                <li class="text-muted-foreground">No pay groups yet.</li>
+            @endforelse
+        </ul>
+        @if($canManage)
+            <form method="POST" action="{{ route('payroll.setup.groups.store') }}" class="grid gap-3 text-sm sm:grid-cols-5 sm:items-end">
+                @csrf
+                <label class="grid gap-1 text-xs sm:col-span-2">New pay group<input name="name" required class="kt-input" placeholder="e.g. Monthly staff"></label>
+                <label class="grid gap-1 text-xs">Currency<input name="currency" value="GHS" maxlength="3" required class="kt-input"></label>
+                <label class="grid gap-1 text-xs">Rule pack<select name="rule_pack" class="kt-input">@foreach($packs as $key => $label)<option value="{{ $key }}">{{ $label }}</option>@endforeach</select></label>
+                <div class="grid gap-1"><label class="text-xs"><input type="checkbox" name="separate_approver" value="1" checked> Separate approver</label><button class="kt-btn kt-btn-primary kt-btn-sm" type="submit">Add</button></div>
+            </form>
+        @endif
+    </div></div>
+
+    <div class="kt-card"><div class="kt-card-content">
+        <h2 class="mb-3 text-sm font-semibold">Pay items</h2>
+        <div class="mb-4 overflow-x-auto"><table class="w-full text-left text-sm">
+            <thead><tr class="text-muted-foreground"><th class="py-2 pr-4">Code</th><th class="py-2 pr-4">Name</th><th class="py-2 pr-4">Type</th><th class="py-2 pr-4">Amount</th><th class="py-2 pr-4">Applies</th></tr></thead>
+            <tbody>
+            @forelse($items as $item)
+                <tr class="border-t border-border/40">
+                    <td class="py-2 pr-4">{{ $item->code }}</td><td class="py-2 pr-4">{{ $item->name }}@unless($item->is_active) <span class="text-xs text-muted-foreground">(inactive)</span>@endunless</td>
+                    <td class="py-2 pr-4">{{ PayItem::KINDS[$item->kind] }}</td><td class="py-2 pr-4">{{ $show($item) }}</td>
+                    <td class="py-2 pr-4">{{ $item->auto_apply ? ($item->pay_group_id ? 'One pay group' : 'Everyone') : 'Assigned only' }}</td>
+                </tr>
+            @empty
+                <tr><td colspan="5" class="py-4 text-center text-muted-foreground">No pay items yet. Basic pay and allowances come from HR automatically.</td></tr>
+            @endforelse
+            </tbody>
+        </table></div>
+        @if($canManage)
+            <form method="POST" action="{{ route('payroll.setup.items.store') }}" class="grid gap-3 text-sm sm:grid-cols-4">
+                @csrf
+                <input name="code" required class="kt-input" placeholder="Code, e.g. PEN">
+                <input name="name" required class="kt-input sm:col-span-2" placeholder="Name, e.g. Pension (employee)">
+                <select name="kind" class="kt-input">@foreach(PayItem::KINDS as $key => $label)<option value="{{ $key }}">{{ $label }}</option>@endforeach</select>
+                <select name="calc" class="kt-input"><option value="fixed">Fixed amount</option><option value="percent">Percent</option></select>
+                <select name="base" class="kt-input">@foreach(PayItem::BASES as $key => $label)<option value="{{ $key }}">Percent of {{ strtolower($label) }}</option>@endforeach</select>
+                <input name="amount" type="number" step="0.01" min="0" required class="kt-input" placeholder="Amount or percent">
+                <select name="pay_group_id" class="kt-input"><option value="">All pay groups</option>@foreach($groups as $group)<option value="{{ $group->id }}">{{ $group->name }} only</option>@endforeach</select>
+                <div class="grid gap-1 text-xs sm:col-span-2"><label><input type="checkbox" name="auto_apply" value="1" checked> Apply to everyone in the pay group</label><label><input type="checkbox" name="is_taxable" value="1"> Counts as taxable pay (earnings)</label><label><input type="checkbox" name="is_pensionable" value="1"> Counts as pensionable pay (earnings)</label></div>
+                <button class="kt-btn kt-btn-primary" type="submit">Add pay item</button>
+            </form>
+        @endif
+    </div></div>
+
+    <div class="kt-card"><div class="kt-card-content">
+        <h2 class="mb-3 text-sm font-semibold">Who is paid</h2>
+        <div class="mb-4 overflow-x-auto"><table class="w-full text-left text-sm">
+            <thead><tr class="text-muted-foreground"><th class="py-2 pr-4">Employee</th><th class="py-2 pr-4">Pay group</th><th class="py-2 pr-4">Basic pay</th><th class="py-2 pr-4">Payable</th></tr></thead>
+            <tbody>
+            @forelse($profiles as $profile)
+                <tr class="border-t border-border/40">
+                    <td class="py-2 pr-4">{{ $profile->employee?->first_name }} {{ $profile->employee?->last_name }}</td><td class="py-2 pr-4">{{ $profile->group?->name }}</td>
+                    <td class="py-2 pr-4">{{ $profile->basic_override !== null ? Money::format($profile->basic_override, $profile->group?->currency ?? 'GHS') : 'From salary step' }}</td><td class="py-2 pr-4">{{ $profile->is_payable ? 'Yes' : 'No' }}</td>
+                </tr>
+            @empty
+                <tr><td colspan="4" class="py-4 text-center text-muted-foreground">No one is set up for payroll yet.</td></tr>
+            @endforelse
+            </tbody>
+        </table></div>
+        @if($canManage)
+            <form method="POST" action="{{ route('payroll.setup.profiles.save') }}" class="grid gap-3 text-sm sm:grid-cols-5 sm:items-end">
+                @csrf
+                <label class="grid gap-1 text-xs">Employee<select name="employee_id" required class="kt-input"><option value="">Choose…</option>@foreach($employees as $employee)<option value="{{ $employee->id }}">{{ $employee->first_name }} {{ $employee->last_name }}</option>@endforeach</select></label>
+                <label class="grid gap-1 text-xs">Pay group<select name="pay_group_id" required class="kt-input">@foreach($groups as $group)<option value="{{ $group->id }}">{{ $group->name }}</option>@endforeach</select></label>
+                <label class="grid gap-1 text-xs">Basic pay override (leave empty to use the salary step)<input name="basic_override" type="number" step="0.01" min="0" class="kt-input"></label>
+                <label class="text-xs"><input type="checkbox" name="is_payable" value="1" checked> Payable</label>
+                <button class="kt-btn kt-btn-primary" type="submit">Save</button>
+            </form>
+        @endif
+    </div></div>
+</div>
+@endsection
