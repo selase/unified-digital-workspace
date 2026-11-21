@@ -25,7 +25,7 @@ final class StoreBillingAgreementRequest extends FormRequest
 
         return [
             'plan_slug' => ['required', 'string', Rule::in(array_keys($plans))],
-            'package_slugs' => ['sometimes', 'array', 'max:16'],
+            'package_slugs' => ['sometimes', 'array', 'max:32'],
             'package_slugs.*' => ['required', 'string', 'distinct', Rule::in(array_keys(config('usage-pricing.hybrid.packages', [])))],
             'currency' => ['required', Rule::in([$this->route('tenant')->billingCurrency()])],
             'editor_seats' => ['required', 'integer', 'min:'.$includedEditors, 'max:100000'],

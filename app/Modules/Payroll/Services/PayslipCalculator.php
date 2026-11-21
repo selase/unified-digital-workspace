@@ -89,7 +89,7 @@ final class PayslipCalculator
 
         return [
             'items' => $items, 'gross' => $gross, 'deductions' => $deductions, 'net' => $net, 'employer' => $employer,
-            'warning' => $net < 0 ? 'Net pay is negative.' : ($gross === 0 ? 'No pay for this period.' : null),
+            'warning' => $net < 0 ? ($run->kind === PayrollRun::ADJUSTMENT ? 'Net is negative: recover this from future pay.' : 'Net pay is negative.') : ($gross === 0 ? 'No pay for this period.' : null),
         ];
     }
 

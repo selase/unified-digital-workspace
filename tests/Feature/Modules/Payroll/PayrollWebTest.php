@@ -10,7 +10,6 @@ use App\Modules\Payroll\Models\PayItem;
 use App\Modules\Payroll\Models\PayProfile;
 use App\Modules\Payroll\Models\PayrollRun;
 use App\Modules\Payroll\Services\PayrollRunService;
-use Carbon\Carbon;
 use Illuminate\Support\Str;
 use Spatie\Permission\Models\Permission;
 
@@ -89,6 +88,19 @@ describe('Payroll setup screens', function (): void {
         $this->actingAs($user)->post(route('payroll.setup.items.store'), ['code' => 'pen', 'name' => 'Again', 'kind' => 'deduction', 'calc' => 'fixed', 'base' => 'basic', 'amount' => 1])->assertSessionHas('error');
         $this->actingAs($user)->post(route('payroll.setup.groups.store'), ['name' => 'Other', 'currency' => 'GHS', 'rule_pack' => 'martian'])->assertSessionHasErrors('rule_pack');
         expect(PayGroup::query()->count())->toBe(1)->and(PayItem::query()->count())->toBe(1);
+    });
+
+    test('renaming a group or recoding an item to an existing one is refused with a message', function (): void {
+        [$user, $tenant] = payrollUser(['payroll.view', 'payroll.manage']);
+        payGroup($tenant, 'Staff');
+        $casuals = payGroup($tenant, 'Casuals');
+        payItem($tenant, 'PEN', 'deduction', 'fixed', 100);
+        $levy = payItem($tenant, 'LEVY', 'deduction', 'fixed', 100);
+
+        $this->actingAs($user)->put(route('payroll.setup.groups.update', $casuals->uuid), ['name' => 'Staff', 'currency' => 'GHS', 'rule_pack' => 'manual'])->assertSessionHas('error');
+        $this->actingAs($user)->put(route('payroll.setup.items.update', $levy->uuid), ['code' => 'pen', 'name' => 'Levy', 'kind' => 'deduction', 'calc' => 'fixed', 'base' => 'basic', 'amount' => 1])->assertSessionHas('error');
+        $this->actingAs($user)->put(route('payroll.setup.items.update', $levy->uuid), ['code' => 'levy', 'name' => 'Levy', 'kind' => 'deduction', 'calc' => 'fixed', 'base' => 'basic', 'amount' => 2])->assertSessionHas('success');
+        expect($levy->refresh()->value)->toBe(200)->and($casuals->refresh()->name)->toBe('Casuals');
     });
 
     test('another organisation\'s pay group cannot be used', function (): void {

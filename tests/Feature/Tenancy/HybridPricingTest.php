@@ -137,3 +137,10 @@ it('does not include starter modules with Essentials or for ineligible packages'
     expect($service->quote(0, 0, ['memberships'], 'GHS')['packages_total'])->toBe(400.0);
     expect($service->quote(0, 0, ['finance'], 'GHS', ['websitePlan' => 'managed_business'])['packages_total'])->toBe(750.0);
 });
+
+it('prices Payroll but only alongside HR Management', function (): void {
+    $service = app(HybridPricingService::class);
+    $quote = $service->quote(0, 0, ['hr', 'payroll'], 'GHS');
+    expect($quote['packages_total'])->toBe(1750.0)->and($quote['modules'])->toContain('hrms-core', 'payroll');
+    expect(fn () => $service->quote(0, 0, ['payroll'], 'GHS'))->toThrow(ValidationException::class, 'Payroll needs HR Management');
+});

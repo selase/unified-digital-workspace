@@ -223,3 +223,14 @@ it('coalesces blocked payment reminders to the latest message before resuming', 
     expect(BillingMessage::where('status', 'sent')->count())->toBe(1)
         ->and(BillingMessage::where('status', 'cancelled')->count())->toBe(2);
 });
+
+it('leaves included starter modules out of the upcoming fixed amount', function (): void {
+    $snapshot = TenantBillingAgreement::factory()->make()->snapshot;
+    TenantBillingAgreement::factory()->create([
+        'tenant_id' => $this->tenant->id, 'effective_from' => '2026-11-01', 'plan_slug' => 'managed_business', 'editor_seats' => 5,
+        'snapshot' => array_merge($snapshot, ['selected_packages' => ['memberships', 'volunteers', 'finance'], 'starter_packages' => ['memberships', 'volunteers']]),
+    ]);
+    $this->service->runDue();
+
+    expect(BillingMessage::query()->sole()->payload['fixed_amount'])->toEqual(1000.0 + 750.0);
+});

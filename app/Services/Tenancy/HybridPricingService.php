@@ -16,7 +16,7 @@ final class HybridPricingService
         return [
             'selfServiceUsers' => ['required', 'integer', 'min:0', 'max:100000'],
             'operationalUsers' => ['required', 'integer', 'min:0', 'max:100000'],
-            'selectedPackages' => ['present', 'array', 'max:16'],
+            'selectedPackages' => ['present', 'array', 'max:32'],
             'selectedPackages.*' => ['required', 'string', Rule::in(array_keys(config('usage-pricing.hybrid.packages')))],
             'quoteCurrency' => ['required', Rule::in(['GHS', 'USD'])],
             'websitePlan' => ['required', Rule::in(array_keys(config('usage-pricing.hybrid.website_plans')))],
@@ -50,6 +50,16 @@ final class HybridPricingService
     public static function validator(array $data): InputValidator
     {
         return Validator::make($data, self::rules(), self::messages())->after(function (InputValidator $validator) use ($data): void {
+            if ($validator->errors()->isNotEmpty()) {
+                return;
+            }
+            foreach (array_unique($data['selectedPackages']) as $slug) {
+                foreach (config('usage-pricing.hybrid.packages.'.$slug.'.requires', []) as $required) {
+                    if (! in_array($required, $data['selectedPackages'], true)) {
+                        $validator->errors()->add('selectedPackages', config('usage-pricing.hybrid.packages.'.$slug.'.name').' needs '.config('usage-pricing.hybrid.packages.'.$required.'.name').'. Add it to the selection.');
+                    }
+                }
+            }
             if ($validator->errors()->isNotEmpty()) {
                 return;
             }

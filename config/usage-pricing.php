@@ -61,6 +61,7 @@ return [
             'memberships' => ['name' => 'Memberships', 'GHS' => 400.00, 'USD' => 30.00, 'modules' => ['memberships'], 'features' => []],
             'beneficiaries' => ['name' => 'Beneficiaries & Cases', 'GHS' => 650.00, 'USD' => 55.00, 'modules' => ['beneficiaries'], 'features' => []],
             'hr' => ['name' => 'HR Management', 'GHS' => 1000.00, 'USD' => 80.00, 'modules' => ['hrms-core'], 'features' => []],
+            'payroll' => ['name' => 'Payroll', 'GHS' => 750.00, 'USD' => 60.00, 'modules' => ['payroll'], 'features' => [], 'requires' => ['hr']],
             'quality' => ['name' => 'Quality & Safety', 'GHS' => 1000.00, 'USD' => 80.00, 'modules' => ['incident-management', 'quality-monitoring'], 'features' => []],
             'facilities' => ['name' => 'Facilities', 'GHS' => 500.00, 'USD' => 40.00, 'modules' => ['facilities-management'], 'features' => []],
             'commerce' => ['name' => 'Commerce', 'GHS' => 750.00, 'USD' => 60.00, 'modules' => ['store', 'vendor-marketplace'], 'features' => ['commerce']],

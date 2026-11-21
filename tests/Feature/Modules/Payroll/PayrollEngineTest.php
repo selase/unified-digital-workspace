@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Models\Tenant;
+use App\Models\TenantFeature;
 use App\Models\User;
 use App\Modules\HrmsCore\Models\Employees\Employee;
 use App\Modules\HrmsCore\Models\Salary\Allowance;
@@ -32,8 +33,10 @@ function createPayrollContext(): array
     Session::put('active_tenant_id', $tenant->id);
     setPermissionsTeamId($tenant->id);
     app(TenantContext::class)->setTenant($tenant);
-    app(ModuleManager::class)->enableForTenant('hrms-core', $tenant);
-    app(ModuleManager::class)->enableForTenant('payroll', $tenant);
+    foreach (['hrms-core', 'payroll'] as $slug) {
+        TenantFeature::query()->create(['tenant_id' => $tenant->id, 'feature_key' => 'module-'.$slug, 'enabled' => true, 'meta' => ['source' => 'complimentary']]);
+        app(ModuleManager::class)->enableForTenant($slug, $tenant);
+    }
 
     return [$user, $tenant];
 }
@@ -286,6 +289,70 @@ describe('Run lifecycle', function (): void {
         $service = app(PayrollRunService::class);
 
         expect(fn () => $service->addAdjustment(novemberRun($group), $outsider->id, 'Bonus', 'earning', 1000, true))->toThrow(DomainException::class, 'not in this run');
+        expect(Adjustment::query()->count())->toBe(0);
+    });
+});
+
+describe('Review fixes', function (): void {
+    test('a run cannot be approved after pay data changed since it was calculated', function (): void {
+        [, $tenant] = createPayrollContext();
+        $group = payGroup($tenant);
+        $employee = paidEmployee($tenant, $group, 500_000);
+        $service = app(PayrollRunService::class);
+        $run = $service->calculate(novemberRun($group));
+
+        PayProfile::query()->where('employee_id', $employee->id)->update(['basic_override' => 600_000]);
+        expect(fn () => $service->approve($run))->toThrow(DomainException::class, 'Recalculate');
+
+        $service->calculate($run->refresh());
+        expect($service->approve($run->refresh())->status)->toBe('approved')
+            ->and($run->lines()->firstOrFail()->gross)->toBe(600_000);
+    });
+
+    test('a changed pay item or a new employee also makes a calculated run stale', function (): void {
+        [, $tenant] = createPayrollContext();
+        $group = payGroup($tenant);
+        paidEmployee($tenant, $group, 500_000);
+        $pension = payItem($tenant, 'PEN', PayItem::DEDUCTION, 'percent', 500);
+        $service = app(PayrollRunService::class);
+        $run = $service->calculate(novemberRun($group));
+
+        $pension->update(['value' => 600]);
+        expect(fn () => $service->approve($run))->toThrow(DomainException::class, 'Recalculate');
+
+        $service->calculate($run->refresh());
+        paidEmployee($tenant, $group, 400_000);
+        expect(fn () => $service->approve($run->refresh()))->toThrow(DomainException::class, 'Recalculate');
+    });
+
+    test('an adjustment run that recovers an overpayment can be approved with a negative net', function (): void {
+        [, $tenant] = createPayrollContext();
+        $group = payGroup($tenant);
+        $employee = paidEmployee($tenant, $group, 500_000);
+        $service = app(PayrollRunService::class);
+        $original = $service->calculate(novemberRun($group));
+        $service->lock($service->approve($original));
+
+        $fix = $service->createAdjustmentRun($original->refresh(), Carbon::parse('2026-12-05'));
+        $service->addAdjustment($fix, $employee->id, 'Overpayment recovery', 'deduction', 50_000, false);
+        $fix = $service->calculate($fix);
+
+        expect($fix->lines()->firstOrFail()->warning)->toContain('recover')
+            ->and($service->approve($fix)->status)->toBe('approved')
+            ->and($fix->total_net)->toBe(-50_000);
+    });
+
+    test('an adjustment for an inactive or non-payable employee is refused instead of dropped', function (): void {
+        [, $tenant] = createPayrollContext();
+        $group = payGroup($tenant);
+        $gone = paidEmployee($tenant, $group);
+        $gone->update(['is_active' => false]);
+        $held = paidEmployee($tenant, $group, payable: false);
+        $service = app(PayrollRunService::class);
+        $run = novemberRun($group);
+
+        expect(fn () => $service->addAdjustment($run, $gone->id, 'Bonus', 'earning', 1000, true))->toThrow(DomainException::class, 'not active and payable')
+            ->and(fn () => $service->addAdjustment($run, $held->id, 'Bonus', 'earning', 1000, true))->toThrow(DomainException::class, 'not active and payable');
         expect(Adjustment::query()->count())->toBe(0);
     });
 });

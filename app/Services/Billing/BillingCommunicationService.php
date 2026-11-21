@@ -76,7 +76,9 @@ final class BillingCommunicationService
                 $fixed = (float) $plan[$agreement->currency]
                     + max(0, $agreement->editor_seats - $plan['editors']) * $card['extra_editor'][$agreement->currency];
                 foreach ($agreement->snapshot['selected_packages'] as $slug) {
-                    $fixed += $card['packages'][$slug][$agreement->currency];
+                    if (! in_array($slug, $agreement->snapshot['starter_packages'] ?? [], true)) {
+                        $fixed += $card['packages'][$slug][$agreement->currency];
+                    }
                 }
                 $this->queue($tenant, 'cycle_upcoming', 'cycle:'.$agreement->id.':'.$cycle->toDateString().':'.$days, [
                     'subject' => 'Your next workspace billing month starts '.$cycle->format('j M'),

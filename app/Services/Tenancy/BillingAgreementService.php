@@ -30,11 +30,18 @@ final class BillingAgreementService
     {
         Validator::make(compact('planSlug', 'packageSlugs', 'currency', 'editorSeats'), [
             'planSlug' => ['required', Rule::in(array_keys(config('usage-pricing.hybrid.website_plans')))],
-            'packageSlugs' => ['present', 'array', 'max:16'],
+            'packageSlugs' => ['present', 'array', 'max:32'],
             'packageSlugs.*' => ['required', 'string', 'distinct', Rule::in(array_keys(config('usage-pricing.hybrid.packages')))],
             'currency' => ['required', Rule::in(['GHS', 'USD'])],
             'editorSeats' => ['required', 'integer', 'min:0', 'max:100000'],
         ])->validate();
+        foreach ($packageSlugs as $slug) {
+            foreach (config('usage-pricing.hybrid.packages.'.$slug.'.requires', []) as $required) {
+                if (! in_array($required, $packageSlugs, true)) {
+                    throw ValidationException::withMessages(['packageSlugs' => config('usage-pricing.hybrid.packages.'.$slug.'.name').' needs '.config('usage-pricing.hybrid.packages.'.$required.'.name').'.']);
+                }
+            }
+        }
         $date = $effectiveFrom->copy()->startOfDay();
         if ($date->day !== 1 || $date->lt(today())) {
             throw ValidationException::withMessages(['effective_from' => 'Agreements start on the first day of a current or future billing month; past dates are not allowed.']);

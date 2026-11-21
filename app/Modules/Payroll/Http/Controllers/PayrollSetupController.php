@@ -47,7 +47,7 @@ final class PayrollSetupController extends Controller
         }
 
         PayGroup::query()->create([
-            'tenant_id' => $tenantId, 'name' => $data['name'], 'currency' => strtoupper($data['currency']), 'rule_pack' => $data['rule_pack'],
+            'tenant_id' => $tenantId, 'name' => $data['name'], 'currency' => mb_strtoupper($data['currency']), 'rule_pack' => $data['rule_pack'],
             'separate_approver' => $request->boolean('separate_approver', true), 'is_active' => true,
         ]);
 
@@ -57,8 +57,11 @@ final class PayrollSetupController extends Controller
     public function updateGroup(SaveGroupRequest $request, string $group): RedirectResponse
     {
         $model = PayGroup::query()->where('tenant_id', $this->tenantId($request))->where('uuid', $group)->firstOrFail();
+        if (PayGroup::query()->where('tenant_id', $model->tenant_id)->where('name', $request->validated('name'))->whereKeyNot($model->id)->exists()) {
+            return back()->withInput()->with('error', 'A pay group with that name already exists.');
+        }
         $model->update([
-            'name' => $request->validated('name'), 'currency' => strtoupper($request->validated('currency')), 'rule_pack' => $request->validated('rule_pack'),
+            'name' => $request->validated('name'), 'currency' => mb_strtoupper($request->validated('currency')), 'rule_pack' => $request->validated('rule_pack'),
             'separate_approver' => $request->boolean('separate_approver'), 'is_active' => $request->boolean('is_active', true),
         ]);
 
@@ -68,7 +71,7 @@ final class PayrollSetupController extends Controller
     public function storeItem(SaveItemRequest $request): RedirectResponse
     {
         $tenantId = $this->tenantId($request);
-        if (PayItem::query()->where('tenant_id', $tenantId)->where('code', strtoupper($request->validated('code')))->exists()) {
+        if (PayItem::query()->where('tenant_id', $tenantId)->where('code', mb_strtoupper($request->validated('code')))->exists()) {
             return back()->withInput()->with('error', 'A pay item with that code already exists.');
         }
         $this->assertGroupBelongs($request, $tenantId);
@@ -81,7 +84,11 @@ final class PayrollSetupController extends Controller
     {
         $tenantId = $this->tenantId($request);
         $this->assertGroupBelongs($request, $tenantId);
-        PayItem::query()->where('tenant_id', $tenantId)->where('uuid', $item)->firstOrFail()->update($this->itemPayload($request));
+        $model = PayItem::query()->where('tenant_id', $tenantId)->where('uuid', $item)->firstOrFail();
+        if (PayItem::query()->where('tenant_id', $tenantId)->where('code', mb_strtoupper($request->validated('code')))->whereKeyNot($model->id)->exists()) {
+            return back()->withInput()->with('error', 'A pay item with that code already exists.');
+        }
+        $model->update($this->itemPayload($request));
 
         return back()->with('success', 'Pay item updated. It applies from the next calculation; approved runs are not changed.');
     }
@@ -112,7 +119,7 @@ final class PayrollSetupController extends Controller
         $isPercent = $data['calc'] === PayItem::CALC_PERCENT;
 
         return [
-            'code' => strtoupper($data['code']), 'name' => $data['name'], 'kind' => $data['kind'], 'calc' => $data['calc'], 'base' => $data['base'],
+            'code' => mb_strtoupper($data['code']), 'name' => $data['name'], 'kind' => $data['kind'], 'calc' => $data['calc'], 'base' => $data['base'],
             'value' => $isPercent ? (int) round(((float) $data['amount']) * 100) : Money::fromDecimal($data['amount']),
             'pay_group_id' => $data['pay_group_id'] ?? null,
             'is_taxable' => $request->boolean('is_taxable'), 'is_pensionable' => $request->boolean('is_pensionable'),

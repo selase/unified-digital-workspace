@@ -160,6 +160,15 @@ describe('Credentials screen', function (): void {
         expect(EmployeeCredential::query()->count())->toBe(0);
     });
 
+    test('renaming a type to an existing name is refused with a message', function (): void {
+        [$user, $tenant] = createCredentialContext();
+        credentialType($tenant, 'TB screening');
+        $other = credentialType($tenant, 'First aid');
+
+        $this->actingAs($user)->put(route('hrms-core.credentials.types.update', $other->uuid), ['name' => 'TB screening', 'category' => 'health'])->assertSessionHas('error');
+        expect($other->refresh()->name)->toBe('First aid');
+    });
+
     test('a viewer cannot change anything and cannot reach another organisation\'s record', function (): void {
         [$user, $tenant, $employee] = createCredentialContext(['hrms.credentials.view']);
         $credential = heldCredential($tenant, $employee, credentialType($tenant), '2027-01-01');

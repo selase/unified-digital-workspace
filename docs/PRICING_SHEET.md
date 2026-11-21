@@ -23,6 +23,7 @@ Independent optional module subscriptions, per organisation per month:
 - Collaboration & Documents: **GHS 500 / USD 40**, for documents, memos, forums, projects, reports and workflow automation.
 - CRM: **GHS 500 / USD 40**.
 - HR Management: **GHS 1,000 / USD 80**.
+- Payroll: **GHS 750 / USD 60**, for up to 50 paid employees; larger payrolls are quoted. Requires HR Management. Payroll tax and pension rules for a country are separate rule packs; where none exists, the organisation defines its own items or exports gross pay to its payroll provider.
 - Quality & Safety: **GHS 1,000 / USD 80**, for incidents and quality monitoring.
 - Facilities: **GHS 500 / USD 40**.
 - Commerce: **GHS 750 / USD 60**, for Store and Vendor Marketplace, with commerce eligibility; no HR or quality prerequisite.

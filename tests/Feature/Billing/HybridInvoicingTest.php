@@ -123,3 +123,7 @@ it('invoices included starter modules at zero and freezes the choice in the agre
     $starter = $invoice->items->filter(fn ($item) => ($item->meta['starter_included'] ?? false) === true);
     expect($starter)->toHaveCount(2);
 });
+
+it('refuses an agreement that selects Payroll without HR Management', function (): void {
+    expect(fn () => app(BillingAgreementService::class)->schedule($this->tenant, 'essentials', ['payroll'], 'GHS', 2, false, now()))->toThrow(ValidationException::class, 'Payroll needs HR Management');
+});

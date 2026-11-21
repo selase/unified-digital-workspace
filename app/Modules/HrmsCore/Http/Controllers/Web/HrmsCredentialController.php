@@ -68,6 +68,9 @@ final class HrmsCredentialController extends Controller
     public function updateType(SaveCredentialTypeRequest $request, string $type): RedirectResponse
     {
         $model = $this->typeFor($request, $type);
+        if (CredentialType::query()->where('tenant_id', $model->tenant_id)->where('name', $request->validated('name'))->whereKeyNot($model->id)->exists()) {
+            return back()->withInput()->with('error', 'A credential type with that name already exists.');
+        }
         $model->update([
             'name' => $request->validated('name'), 'category' => $request->validated('category'),
             'requires_expiry' => $request->boolean('requires_expiry'), 'is_required' => $request->boolean('is_required'),

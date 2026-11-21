@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Payroll\Services;
 
+use App\Modules\HrmsCore\Models\Employees\Employee;
 use App\Modules\Payroll\Models\Adjustment;
 use App\Modules\Payroll\Models\EmployeeItem;
 use App\Modules\Payroll\Models\PayGroup;
@@ -14,6 +15,7 @@ use App\Modules\Payroll\Models\RunEvent;
 use App\Modules\Payroll\Models\RunLine;
 use App\Modules\Payroll\Models\RunLineItem;
 use App\Modules\Payroll\RulePacks\RulePackRegistry;
+use App\Modules\Payroll\Support\LineItem;
 use Carbon\CarbonInterface;
 use DomainException;
 use Illuminate\Support\Facades\DB;
@@ -53,33 +55,20 @@ final class PayrollRunService
     public function calculate(PayrollRun $run, ?string $actor = null): PayrollRun
     {
         $this->assertEditable($run);
-        $group = $run->group;
-        $pack = $this->packs->get($run->rule_pack);
 
-        return DB::transaction(function () use ($run, $group, $pack, $actor): PayrollRun {
+        return DB::transaction(function () use ($run, $actor): PayrollRun {
             $oldLines = RunLine::query()->where('run_id', $run->id)->pluck('id');
             RunLineItem::query()->whereIn('line_id', $oldLines)->delete();
             RunLine::query()->where('run_id', $run->id)->delete();
 
-            $adjustments = Adjustment::query()->where('run_id', $run->id)->get()->groupBy('employee_id');
-            $autoItems = PayItem::query()->where('tenant_id', $run->tenant_id)->where('is_active', true)->where('auto_apply', true)
-                ->where(fn ($query) => $query->whereNull('pay_group_id')->orWhere('pay_group_id', $group->id))->orderBy('id')->get();
-
-            $profiles = PayProfile::query()->where('tenant_id', $run->tenant_id)->where('pay_group_id', $group->id)->where('is_payable', true)
-                ->with(['employee.salaryStep.salaryLevel'])->get()
-                ->filter(fn (PayProfile $profile): bool => $profile->employee !== null && $profile->employee->is_active);
-            if ($run->kind === PayrollRun::ADJUSTMENT) {
-                $profiles = $profiles->filter(fn (PayProfile $profile): bool => $adjustments->has($profile->employee_id));
-            }
-            $assigned = EmployeeItem::query()->where('tenant_id', $run->tenant_id)->whereIn('employee_id', $profiles->pluck('employee_id'))->with('item')->get()->groupBy('employee_id');
-
+            $computed = $this->compute($run);
             $totals = ['gross' => 0, 'deductions' => 0, 'net' => 0, 'employer' => 0];
-            foreach ($profiles as $profile) {
-                $employee = $profile->employee;
-                $result = $this->calculator->calculate($run, $employee, $profile, $pack, $autoItems, $assigned->get($employee->id, collect()), $adjustments->get($employee->id, collect()));
+            foreach ($computed as $row) {
+                $employee = $row['employee'];
+                $result = $row['result'];
                 $line = RunLine::query()->create([
                     'tenant_id' => $run->tenant_id, 'run_id' => $run->id, 'employee_id' => $employee->id,
-                    'employee_name' => trim($employee->first_name.' '.$employee->last_name), 'employee_staff_id' => $employee->employee_staff_id,
+                    'employee_name' => mb_trim($employee->first_name.' '.$employee->last_name), 'employee_staff_id' => $employee->employee_staff_id,
                     'gross' => $result['gross'], 'deductions' => $result['deductions'], 'net' => $result['net'], 'employer' => $result['employer'], 'warning' => $result['warning'],
                 ]);
                 foreach ($result['items'] as $item) {
@@ -97,7 +86,7 @@ final class PayrollRunService
                 'status' => PayrollRun::CALCULATED, 'total_gross' => $totals['gross'], 'total_deductions' => $totals['deductions'],
                 'total_net' => $totals['net'], 'total_employer' => $totals['employer'], 'calculated_by' => $actor, 'calculated_at' => now(),
             ]);
-            $this->log($run, $actor, 'calculated', $profiles->count().' employee(s)');
+            $this->log($run, $actor, 'calculated', count($computed).' employee(s)');
 
             return $run->refresh();
         });
@@ -109,8 +98,12 @@ final class PayrollRunService
         if (! in_array($kind, [PayItem::EARNING, PayItem::DEDUCTION], true) || $amount <= 0) {
             throw new DomainException('An adjustment must be an earning or a deduction with an amount above zero.');
         }
-        if (! PayProfile::query()->where('tenant_id', $run->tenant_id)->where('pay_group_id', $run->pay_group_id)->where('employee_id', $employeeId)->exists()) {
+        $profile = PayProfile::query()->where('tenant_id', $run->tenant_id)->where('pay_group_id', $run->pay_group_id)->where('employee_id', $employeeId)->with('employee')->first();
+        if ($profile === null) {
             throw new DomainException('That employee is not in this run\'s pay group.');
+        }
+        if (! $profile->is_payable || $profile->employee === null || ! $profile->employee->is_active) {
+            throw new DomainException('That employee is not active and payable, so a payslip line cannot be produced for them.');
         }
 
         $adjustment = Adjustment::query()->create([
@@ -143,8 +136,11 @@ final class PayrollRunService
         if (! $run->lines()->exists()) {
             throw new DomainException('The run has no employees to pay.');
         }
-        if ($run->lines()->where('net', '<', 0)->exists()) {
+        if ($run->kind === PayrollRun::REGULAR && $run->lines()->where('net', '<', 0)->exists()) {
             throw new DomainException('Fix the employees with negative net pay before approving.');
+        }
+        if ($this->isStale($run)) {
+            throw new DomainException('Pay data has changed since this run was calculated. Recalculate it, then approve.');
         }
 
         return $this->advance($run, ['status' => PayrollRun::APPROVED, 'approved_by' => $actor, 'approved_at' => now()], $actor, 'approved');
@@ -169,6 +165,56 @@ final class PayrollRunService
         $this->assertEditable($run);
 
         return $this->advance($run, ['status' => PayrollRun::CANCELLED], $actor, 'cancelled');
+    }
+
+    /**
+     * Works out every payslip for the run from the pay data as it is now, without saving anything.
+     *
+     * @return list<array{employee: Employee, result: array{items: list<LineItem>, gross: int, deductions: int, net: int, employer: int, warning: string|null}}>
+     */
+    private function compute(PayrollRun $run): array
+    {
+        $group = $run->group;
+        $pack = $this->packs->get($run->rule_pack);
+        $adjustments = Adjustment::query()->where('run_id', $run->id)->get()->groupBy('employee_id');
+        $autoItems = PayItem::query()->where('tenant_id', $run->tenant_id)->where('is_active', true)->where('auto_apply', true)
+            ->where(fn ($query) => $query->whereNull('pay_group_id')->orWhere('pay_group_id', $group->id))->orderBy('id')->get();
+
+        $profiles = PayProfile::query()->where('tenant_id', $run->tenant_id)->where('pay_group_id', $group->id)->where('is_payable', true)
+            ->with(['employee.salaryStep.salaryLevel'])->get()
+            ->filter(fn (PayProfile $profile): bool => $profile->employee !== null && $profile->employee->is_active);
+        if ($run->kind === PayrollRun::ADJUSTMENT) {
+            $profiles = $profiles->filter(fn (PayProfile $profile): bool => $adjustments->has($profile->employee_id));
+        }
+        $assigned = EmployeeItem::query()->where('tenant_id', $run->tenant_id)->whereIn('employee_id', $profiles->pluck('employee_id'))->with('item')->get()->groupBy('employee_id');
+
+        $computed = [];
+        foreach ($profiles as $profile) {
+            $employee = $profile->employee;
+            $computed[] = [
+                'employee' => $employee,
+                'result' => $this->calculator->calculate($run, $employee, $profile, $pack, $autoItems, $assigned->get($employee->id, collect()), $adjustments->get($employee->id, collect())),
+            ];
+        }
+
+        return $computed;
+    }
+
+    /** True when the saved figures no longer match what the pay data produces now. */
+    private function isStale(PayrollRun $run): bool
+    {
+        $saved = RunLine::query()->where('run_id', $run->id)->get()->keyBy('employee_id');
+        $computed = collect($this->compute($run))->keyBy(fn (array $row): int => $row['employee']->id);
+        if ($saved->keys()->sort()->values()->all() !== $computed->keys()->sort()->values()->all()) {
+            return true;
+        }
+
+        return $computed->contains(function (array $row, int $employeeId) use ($saved): bool {
+            $line = $saved->get($employeeId);
+
+            return $line->gross !== $row['result']['gross'] || $line->deductions !== $row['result']['deductions']
+                || $line->net !== $row['result']['net'] || $line->employer !== $row['result']['employer'];
+        });
     }
 
     private function open(PayGroup $group, CarbonInterface $start, CarbonInterface $end, CarbonInterface $payDate, string $kind, ?int $adjusts, ?string $actor): PayrollRun
