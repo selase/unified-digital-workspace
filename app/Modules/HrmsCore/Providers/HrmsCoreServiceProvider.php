@@ -46,6 +46,7 @@ final class HrmsCoreServiceProvider extends ModuleServiceProvider
     {
         $this->commands([
             \App\Modules\HrmsCore\Console\Commands\HrmsLeaveRolloverCommand::class,
+            \App\Modules\HrmsCore\Console\Commands\AlertExpiringCredentials::class,
         ]);
     }
 

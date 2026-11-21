@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Modules\HrmsCore\Http\Controllers\Web\HrmsAppraisalWebController;
 use App\Modules\HrmsCore\Http\Controllers\Web\HrmsAttendanceController;
+use App\Modules\HrmsCore\Http\Controllers\Web\HrmsCredentialController;
 use App\Modules\HrmsCore\Http\Controllers\Web\HrmsDepartmentDirectoryController;
 use App\Modules\HrmsCore\Http\Controllers\Web\HrmsEmployeeDirectoryController;
 use App\Modules\HrmsCore\Http\Controllers\Web\HrmsHubController;
@@ -178,6 +179,17 @@ Route::prefix('attendance')->name('attendance.')->group(function (): void {
     Route::post('/clock-out', [HrmsAttendanceController::class, 'clockOut'])->name('clock-out');
     Route::post('/manual', [HrmsAttendanceController::class, 'storeManual'])->name('manual');
     Route::put('/{record}', [HrmsAttendanceController::class, 'correct'])->name('correct');
+});
+
+Route::prefix('credentials')->name('credentials.')->group(function (): void {
+    Route::get('/', [HrmsCredentialController::class, 'index'])->name('index');
+    Route::post('/types', [HrmsCredentialController::class, 'storeType'])->name('types.store');
+    Route::put('/types/{type}', [HrmsCredentialController::class, 'updateType'])->name('types.update');
+    Route::post('/', [HrmsCredentialController::class, 'store'])->name('store');
+    Route::put('/{credential}', [HrmsCredentialController::class, 'update'])->name('update');
+    Route::post('/{credential}/verify', [HrmsCredentialController::class, 'verify'])->name('verify');
+    Route::get('/{credential}/document', [HrmsCredentialController::class, 'document'])->name('document');
+    Route::delete('/{credential}', [HrmsCredentialController::class, 'destroy'])->name('destroy');
 });
 
 Route::prefix('timesheets')->name('timesheets.')->group(function (): void {

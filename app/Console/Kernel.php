@@ -46,6 +46,7 @@ final class Kernel extends ConsoleKernel
         $schedule->command('finance:alert-overdue')->dailyAt('06:00')->withoutOverlapping();
         $schedule->command('donations:charge-pledges')->dailyAt('07:00')->withoutOverlapping();
         $schedule->command('memberships:sync')->dailyAt('06:30')->withoutOverlapping();
+        $schedule->command('hrms:alert-credentials')->dailyAt('06:45')->withoutOverlapping();
 
         // Incident Management
         $schedule->command('incidents:check-sla')->hourly();

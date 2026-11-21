@@ -177,6 +177,10 @@ return [
         'hrms.attendance.view',
         'hrms.attendance.manage',
         'hrms.timesheets.approve',
+
+        // Staff credentials
+        'hrms.credentials.view',
+        'hrms.credentials.manage',
     ],
 
     /*

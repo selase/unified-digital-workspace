@@ -34,6 +34,8 @@ final class AlertEvent
 
     public const MEMBERSHIP_APPLICATION = 'memberships.application_received';
 
+    public const CREDENTIAL_EXPIRING = 'hrms.credential_expiring';
+
     /** @return array<string, array{label: string, description: string}> */
     public static function all(): array
     {
@@ -50,6 +52,7 @@ final class AlertEvent
             self::PLEDGE_CHARGE_FAILED => ['label' => 'Automatic pledge charge failed', 'description' => 'A donor\'s saved card could not be charged for a pledge instalment.'],
             self::MEMBERSHIP_RENEWAL => ['label' => 'Membership renewal invoiced', 'description' => 'A member is close to the end of their paid period and a renewal invoice was raised.'],
             self::MEMBERSHIP_APPLICATION => ['label' => 'New membership application', 'description' => 'Someone applied to join through your public membership page.'],
+            self::CREDENTIAL_EXPIRING => ['label' => 'Staff credential expiring', 'description' => 'A licence, clearance, screening or training record is within 60 days of expiry, or has expired.'],
         ];
     }
 
