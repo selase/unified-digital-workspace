@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Modules\Payroll\Http\Controllers\PayrollExportController;
 use App\Modules\Payroll\Http\Controllers\PayrollRunController;
 use App\Modules\Payroll\Http\Controllers\PayrollSetupController;
 use App\Modules\Payroll\Http\Controllers\PayslipController;
@@ -19,6 +20,10 @@ Route::post('/runs/{run}/adjustment-run', [PayrollRunController::class, 'adjustm
 Route::post('/runs/{run}/adjustments', [PayrollRunController::class, 'addAdjustment'])->name('runs.adjustments.store');
 Route::delete('/runs/{run}/adjustments/{adjustment}', [PayrollRunController::class, 'removeAdjustment'])->name('runs.adjustments.destroy');
 
+Route::post('/runs/{run}/ledger', [PayrollRunController::class, 'postLedger'])->name('runs.ledger');
+Route::get('/runs/{run}/export/payments', [PayrollExportController::class, 'payments'])->name('runs.export.payments');
+Route::get('/runs/{run}/export/register', [PayrollExportController::class, 'register'])->name('runs.export.register');
+
 Route::get('/runs/{run}/payslips/{line}', [PayslipController::class, 'show'])->name('payslips.show');
 Route::get('/my-payslips', [PayslipController::class, 'mine'])->name('payslips.mine');
 
@@ -27,4 +32,5 @@ Route::post('/setup/groups', [PayrollSetupController::class, 'storeGroup'])->nam
 Route::put('/setup/groups/{group}', [PayrollSetupController::class, 'updateGroup'])->name('setup.groups.update');
 Route::post('/setup/items', [PayrollSetupController::class, 'storeItem'])->name('setup.items.store');
 Route::put('/setup/items/{item}', [PayrollSetupController::class, 'updateItem'])->name('setup.items.update');
+Route::post('/setup/ledger', [PayrollSetupController::class, 'saveLedger'])->name('setup.ledger.save');
 Route::post('/setup/profiles', [PayrollSetupController::class, 'saveProfile'])->name('setup.profiles.save');

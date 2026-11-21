@@ -93,27 +93,53 @@
     <div class="kt-card"><div class="kt-card-content">
         <h2 class="mb-3 text-sm font-semibold">Who is paid</h2>
         <div class="mb-4 overflow-x-auto"><table class="w-full text-left text-sm">
-            <thead><tr class="text-muted-foreground"><th class="py-2 pr-4">Employee</th><th class="py-2 pr-4">Pay group</th><th class="py-2 pr-4">Basic pay</th><th class="py-2 pr-4">Hourly rate</th><th class="py-2 pr-4">Payable</th></tr></thead>
+            <thead><tr class="text-muted-foreground"><th class="py-2 pr-4">Employee</th><th class="py-2 pr-4">Pay group</th><th class="py-2 pr-4">Basic pay</th><th class="py-2 pr-4">Hourly rate</th><th class="py-2 pr-4">Paid by</th><th class="py-2 pr-4">Payable</th></tr></thead>
             <tbody>
             @forelse($profiles as $profile)
                 <tr class="border-t border-border/40">
                     <td class="py-2 pr-4">{{ $profile->employee?->first_name }} {{ $profile->employee?->last_name }}</td><td class="py-2 pr-4">{{ $profile->group?->name }}</td>
-                    <td class="py-2 pr-4">{{ $profile->basic_override !== null ? Money::format($profile->basic_override, $profile->group?->currency ?? 'GHS') : 'From salary step' }}</td><td class="py-2 pr-4">{{ $profile->hourly_rate !== null ? Money::format($profile->hourly_rate, $profile->group?->currency ?? 'GHS') : '—' }}</td><td class="py-2 pr-4">{{ $profile->is_payable ? 'Yes' : 'No' }}</td>
+                    <td class="py-2 pr-4">{{ $profile->basic_override !== null ? Money::format($profile->basic_override, $profile->group?->currency ?? 'GHS') : 'From salary step' }}</td><td class="py-2 pr-4">{{ $profile->hourly_rate !== null ? Money::format($profile->hourly_rate, $profile->group?->currency ?? 'GHS') : '—' }}</td><td class="py-2 pr-4">{{ ['bank' => 'Bank', 'momo' => 'Mobile money', 'cash' => 'Cash'][$profile->payment_method] }} {{ $profile->payment_method === 'cash' ? '' : $profile->maskedAccount() }}</td><td class="py-2 pr-4">{{ $profile->is_payable ? 'Yes' : 'No' }}</td>
                 </tr>
             @empty
-                <tr><td colspan="5" class="py-4 text-center text-muted-foreground">No one is set up for payroll yet.</td></tr>
+                <tr><td colspan="6" class="py-4 text-center text-muted-foreground">No one is set up for payroll yet.</td></tr>
             @endforelse
             </tbody>
         </table></div>
         @if($canManage)
-            <form method="POST" action="{{ route('payroll.setup.profiles.save') }}" class="grid gap-3 text-sm sm:grid-cols-6 sm:items-end">
+            <form method="POST" action="{{ route('payroll.setup.profiles.save') }}" class="grid gap-3 text-sm sm:grid-cols-4 sm:items-end">
                 @csrf
                 <label class="grid gap-1 text-xs">Employee<select name="employee_id" required class="kt-input"><option value="">Choose…</option>@foreach($employees as $employee)<option value="{{ $employee->id }}">{{ $employee->first_name }} {{ $employee->last_name }}</option>@endforeach</select></label>
                 <label class="grid gap-1 text-xs">Pay group<select name="pay_group_id" required class="kt-input">@foreach($groups as $group)<option value="{{ $group->id }}">{{ $group->name }}</option>@endforeach</select></label>
                 <label class="grid gap-1 text-xs">Basic pay override (leave empty to use the salary step)<input name="basic_override" type="number" step="0.01" min="0" class="kt-input"></label>
                 <label class="grid gap-1 text-xs">Hourly rate (hourly groups)<input name="hourly_rate" type="number" step="0.01" min="0" class="kt-input"></label>
+                <label class="grid gap-1 text-xs">Paid by<select name="payment_method" class="kt-input"><option value="bank">Bank transfer</option><option value="momo">Mobile money</option><option value="cash">Cash</option></select></label>
+                <label class="grid gap-1 text-xs">Bank or network<input name="bank_name" class="kt-input" placeholder="e.g. GCB, MTN"></label>
+                <label class="grid gap-1 text-xs">Account name<input name="account_name" class="kt-input"></label>
+                <label class="grid gap-1 text-xs">Account or mobile number (leave empty to keep the saved one)<input name="account_number" autocomplete="off" class="kt-input"></label>
                 <label class="text-xs"><input type="checkbox" name="is_payable" value="1" checked> Payable</label>
                 <button class="kt-btn kt-btn-primary" type="submit">Save</button>
+            </form>
+        @endif
+    </div></div>
+
+    <div class="kt-card"><div class="kt-card-content">
+        <h2 class="mb-1 text-sm font-semibold">Ledger accounts</h2>
+        <p class="mb-3 text-xs text-muted-foreground">Where payroll posts in Finance. A locked run posts gross pay, net pay owed, deductions and employer contributions; a paid run posts the payment from the bank.</p>
+        @if(! $ledgerOn)
+            <p class="text-sm text-muted-foreground">Finance is not switched on for this organisation, so payroll does not post to a ledger.</p>
+        @else
+            <form method="POST" action="{{ route('payroll.setup.ledger.save') }}" class="grid gap-3 text-sm sm:grid-cols-2">
+                @csrf
+                @foreach(\App\Modules\Payroll\Models\PayrollSettings::FIELDS as $field => $label)
+                    @php($type = in_array($field, ['expense_account_id', 'employer_expense_account_id'], true) ? 'expense' : ($field === 'bank_account_id' ? 'asset' : 'liability'))
+                    <label class="grid gap-1 text-xs">{{ $label }}
+                        <select name="{{ $field }}" required class="kt-input" @disabled(! $canManage)>
+                            <option value="">Choose…</option>
+                            @foreach($accounts->get($type, collect()) as $account)<option value="{{ $account->id }}" @selected((int) old($field, $ledgerSettings->{$field}) === $account->id)>{{ $account->code }} {{ $account->name }}</option>@endforeach
+                        </select>
+                    </label>
+                @endforeach
+                @if($canManage)<button class="kt-btn kt-btn-primary sm:col-span-2" type="submit">Save ledger accounts</button>@endif
             </form>
         @endif
     </div></div>

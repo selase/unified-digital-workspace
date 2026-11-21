@@ -11,6 +11,8 @@ use App\Modules\Payroll\Models\Adjustment;
 use App\Modules\Payroll\Models\PayGroup;
 use App\Modules\Payroll\Models\PayProfile;
 use App\Modules\Payroll\Models\PayrollRun;
+use App\Modules\Payroll\Services\PaymentFile;
+use App\Modules\Payroll\Services\PayrollLedger;
 use App\Modules\Payroll\Services\PayrollRunService;
 use App\Modules\Payroll\Support\Money;
 use App\Modules\Payroll\Support\ResolvesPayrollTenant;
@@ -50,7 +52,7 @@ final class PayrollRunController extends Controller
         return redirect()->route('payroll.runs.show', $run->uuid)->with('success', 'Payroll run created. Calculate it to see the figures.');
     }
 
-    public function show(Request $request, string $run): View
+    public function show(Request $request, string $run, PayrollLedger $ledger, PaymentFile $files): View
     {
         $tenantId = $this->allow($request, 'payroll.view');
         $model = $this->runFor($tenantId, $run)->load(['group', 'events']);
@@ -60,6 +62,9 @@ final class PayrollRunController extends Controller
             'lines' => $model->lines()->orderBy('employee_name')->get(),
             'adjustments' => Adjustment::query()->where('run_id', $model->id)->orderBy('id')->get(),
             'members' => PayProfile::query()->where('tenant_id', $tenantId)->where('pay_group_id', $model->pay_group_id)->with('employee:id,first_name,last_name')->get(),
+            'ledgerOn' => $ledger->isAvailable($tenantId),
+            'ledgerReady' => $ledger->isAvailable($tenantId) && $ledger->settings($tenantId)->isComplete(),
+            'unpayable' => in_array($model->status, [PayrollRun::APPROVED, PayrollRun::LOCKED, PayrollRun::PAID], true) ? $files->payments($model)['missing'] : [],
             'original' => $model->adjusts_run_id ? PayrollRun::query()->find($model->adjusts_run_id) : null,
             'can' => [
                 'run' => (bool) $request->user()?->can('payroll.run'),
@@ -100,6 +105,26 @@ final class PayrollRunController extends Controller
         }
 
         return redirect()->route('payroll.index')->with('success', 'Run cancelled.');
+    }
+
+    public function postLedger(Request $request, string $run, PayrollLedger $ledger): RedirectResponse
+    {
+        $tenantId = $this->allow($request, 'payroll.approve');
+        $model = $this->runFor($tenantId, $run);
+
+        try {
+            if ($model->journal_id === null) {
+                $ledger->postPay($model, $this->actorId($request));
+            } elseif ($model->status === PayrollRun::PAID && $model->payment_journal_id === null) {
+                $ledger->postPayment($model, $this->actorId($request));
+            } else {
+                return back()->with('error', 'Nothing is waiting to be posted for this run.');
+            }
+        } catch (DomainException $error) {
+            return back()->with('error', $error->getMessage());
+        }
+
+        return back()->with('success', 'Posted to the ledger.');
     }
 
     public function adjustmentRun(Request $request, string $run, PayrollRunService $service): RedirectResponse

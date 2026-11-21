@@ -34,6 +34,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $created_by
  * @property string|null $calculated_by
  * @property string|null $approved_by
+ * @property int|null $journal_id Ledger journal for the pay, once posted.
+ * @property int|null $payment_journal_id Ledger journal for the payment, once posted.
  */
 final class PayrollRun extends Model
 {
@@ -61,7 +63,7 @@ final class PayrollRun extends Model
     protected $fillable = [
         'tenant_id', 'pay_group_id', 'kind', 'adjusts_run_id', 'period_start', 'period_end', 'pay_date', 'status', 'currency', 'rule_pack',
         'total_gross', 'total_deductions', 'total_net', 'total_employer', 'created_by', 'calculated_by', 'calculated_at',
-        'approved_by', 'approved_at', 'locked_at', 'paid_at',
+        'approved_by', 'approved_at', 'locked_at', 'paid_at', 'journal_id', 'payment_journal_id',
     ];
 
     public function isEditable(): bool

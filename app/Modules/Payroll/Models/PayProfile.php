@@ -20,6 +20,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int|null $basic_override Minor units a month; replaces the salary step when set.
  * @property int|null $hourly_rate Minor units an hour; used by timesheet-based pay.
  * @property bool $is_payable
+ * @property string $payment_method bank, momo or cash
+ * @property string|null $bank_name
+ * @property string|null $account_name
+ * @property string|null $account_number Bank account or mobile money number; stored encrypted.
  */
 final class PayProfile extends Model
 {
@@ -28,7 +32,24 @@ final class PayProfile extends Model
 
     protected $table = 'payroll_profiles';
 
-    protected $fillable = ['tenant_id', 'employee_id', 'pay_group_id', 'basic_override', 'hourly_rate', 'is_payable'];
+    protected $fillable = ['tenant_id', 'employee_id', 'pay_group_id', 'basic_override', 'hourly_rate', 'is_payable', 'payment_method', 'bank_name', 'account_name', 'account_number'];
+
+    /** Whether staff can be paid by the chosen method with what is on file. */
+    public function hasPaymentDetails(): bool
+    {
+        return match ($this->payment_method) {
+            'cash' => true,
+            'momo' => filled($this->account_number),
+            default => filled($this->account_number) && filled($this->bank_name),
+        };
+    }
+
+    public function maskedAccount(): string
+    {
+        $number = (string) $this->account_number;
+
+        return $number === '' ? '—' : str_repeat('•', max(0, mb_strlen($number) - 4)).mb_substr($number, -4);
+    }
 
     /** @return BelongsTo<Employee, $this> */
     public function employee(): BelongsTo
@@ -45,6 +66,6 @@ final class PayProfile extends Model
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['basic_override' => 'integer', 'hourly_rate' => 'integer', 'is_payable' => 'boolean'];
+        return ['basic_override' => 'integer', 'hourly_rate' => 'integer', 'is_payable' => 'boolean', 'account_number' => 'encrypted'];
     }
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Payroll\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 final class SaveProfileRequest extends FormRequest
 {
@@ -22,6 +23,10 @@ final class SaveProfileRequest extends FormRequest
             'basic_override' => ['nullable', 'numeric', 'min:0', 'max:100000000'],
             'hourly_rate' => ['nullable', 'numeric', 'min:0', 'max:1000000'],
             'is_payable' => ['sometimes', 'boolean'],
+            'payment_method' => ['required', Rule::in(['bank', 'momo', 'cash'])],
+            'bank_name' => ['nullable', 'string', 'max:120'],
+            'account_name' => ['nullable', 'string', 'max:160'],
+            'account_number' => ['nullable', 'string', 'max:64', 'regex:/^[0-9A-Za-z -]+$/'],
         ];
     }
 
@@ -31,6 +36,8 @@ final class SaveProfileRequest extends FormRequest
         return [
             'employee_id.required' => 'Choose an employee.',
             'pay_group_id.required' => 'Choose a pay group.',
+            'payment_method.in' => 'Choose bank transfer, mobile money or cash.',
+            'account_number.regex' => 'The account number can use letters, digits, spaces and dashes only.',
         ];
     }
 }

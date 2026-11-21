@@ -5,14 +5,18 @@ declare(strict_types=1);
 namespace App\Modules\Payroll\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Modules\Finance\Models\FinAccount;
 use App\Modules\HrmsCore\Models\Employees\Employee;
 use App\Modules\Payroll\Http\Requests\SaveGroupRequest;
 use App\Modules\Payroll\Http\Requests\SaveItemRequest;
+use App\Modules\Payroll\Http\Requests\SaveLedgerRequest;
 use App\Modules\Payroll\Http\Requests\SaveProfileRequest;
 use App\Modules\Payroll\Models\PayGroup;
 use App\Modules\Payroll\Models\PayItem;
 use App\Modules\Payroll\Models\PayProfile;
+use App\Modules\Payroll\Models\PayrollSettings;
 use App\Modules\Payroll\RulePacks\RulePackRegistry;
+use App\Modules\Payroll\Services\PayrollLedger;
 use App\Modules\Payroll\Support\Money;
 use App\Modules\Payroll\Support\ResolvesPayrollTenant;
 use Illuminate\Contracts\View\View;
@@ -23,7 +27,7 @@ final class PayrollSetupController extends Controller
 {
     use ResolvesPayrollTenant;
 
-    public function index(Request $request, RulePackRegistry $packs): View
+    public function index(Request $request, RulePackRegistry $packs, PayrollLedger $ledger): View
     {
         $tenantId = $this->allow($request, 'payroll.view');
 
@@ -34,6 +38,9 @@ final class PayrollSetupController extends Controller
                 ->sortBy(fn (PayProfile $profile): string => (string) $profile->employee?->first_name)->values(),
             'employees' => Employee::query()->where('tenant_id', $tenantId)->where('is_active', true)->orderBy('first_name')->get(['id', 'tenant_id', 'first_name', 'last_name', 'employee_staff_id']),
             'packs' => $packs->options(),
+            'ledgerOn' => $ledger->isAvailable($tenantId),
+            'ledgerSettings' => $ledger->settings($tenantId),
+            'accounts' => $ledger->isAvailable($tenantId) ? FinAccount::query()->where('tenant_id', $tenantId)->orderBy('code')->get()->groupBy('type') : collect(),
             'canManage' => (bool) $request->user()?->can('payroll.manage'),
         ]);
     }
@@ -95,21 +102,48 @@ final class PayrollSetupController extends Controller
         return back()->with('success', 'Pay item updated. It applies from the next calculation; approved runs are not changed.');
     }
 
+    public function saveLedger(SaveLedgerRequest $request, PayrollLedger $ledger): RedirectResponse
+    {
+        $tenantId = $this->tenantId($request);
+        if (! $ledger->isAvailable($tenantId)) {
+            return back()->with('error', 'Switch on Finance before choosing ledger accounts.');
+        }
+
+        $types = [
+            'expense_account_id' => 'expense', 'net_pay_account_id' => 'liability', 'deductions_account_id' => 'liability',
+            'employer_expense_account_id' => 'expense', 'employer_payable_account_id' => 'liability', 'bank_account_id' => 'asset',
+        ];
+        $accounts = FinAccount::query()->where('tenant_id', $tenantId)->whereIn('id', array_map(fn (string $field): int => $request->integer($field), array_keys($types)))->pluck('type', 'id');
+        foreach ($types as $field => $type) {
+            if (($accounts[$request->integer($field)] ?? null) !== $type) {
+                return back()->withInput()->with('error', 'Pick a '.$type.' account for: '.mb_strtolower(PayrollSettings::FIELDS[$field]).'.');
+            }
+        }
+
+        PayrollSettings::query()->updateOrCreate(['tenant_id' => $tenantId], $request->validated());
+
+        return back()->with('success', 'Ledger accounts saved. Runs post to them when they are locked and paid.');
+    }
+
     public function saveProfile(SaveProfileRequest $request): RedirectResponse
     {
         $tenantId = $this->tenantId($request);
         $employee = Employee::query()->where('tenant_id', $tenantId)->findOrFail($request->integer('employee_id'));
         $group = PayGroup::query()->where('tenant_id', $tenantId)->findOrFail($request->integer('pay_group_id'));
 
-        PayProfile::query()->updateOrCreate(
-            ['tenant_id' => $tenantId, 'employee_id' => $employee->id],
-            [
-                'pay_group_id' => $group->id,
-                'basic_override' => $request->filled('basic_override') ? Money::fromDecimal($request->input('basic_override')) : null,
-                'hourly_rate' => $request->filled('hourly_rate') ? Money::fromDecimal($request->input('hourly_rate')) : null,
-                'is_payable' => $request->boolean('is_payable', true),
-            ],
-        );
+        $details = [
+            'pay_group_id' => $group->id,
+            'basic_override' => $request->filled('basic_override') ? Money::fromDecimal($request->input('basic_override')) : null,
+            'hourly_rate' => $request->filled('hourly_rate') ? Money::fromDecimal($request->input('hourly_rate')) : null,
+            'is_payable' => $request->boolean('is_payable', true),
+            'payment_method' => $request->validated('payment_method'),
+            'bank_name' => $request->validated('bank_name'),
+            'account_name' => $request->validated('account_name'),
+        ];
+        if ($request->filled('account_number')) {
+            $details['account_number'] = $request->validated('account_number');
+        }
+        PayProfile::query()->updateOrCreate(['tenant_id' => $tenantId, 'employee_id' => $employee->id], $details);
 
         return back()->with('success', $employee->first_name.' '.$employee->last_name.' is set up for '.$group->name.'.');
     }

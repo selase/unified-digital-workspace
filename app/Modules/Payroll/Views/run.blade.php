@@ -34,6 +34,23 @@
         @endforeach
     </div>
 
+    @if(count($unpayable) > 0)
+        <div class="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">Payment details are missing for {{ count($unpayable) }} employee(s), so they are left out of the payment file: {{ implode(', ', $unpayable) }}. Add them under Setup.</div>
+    @endif
+
+    <div class="flex flex-wrap items-center gap-2 text-sm">
+        @if($lines->isNotEmpty())<a class="kt-btn kt-btn-xs kt-btn-outline" href="{{ route('payroll.runs.export.register', $run->uuid) }}">Download pay register (CSV)</a>@endif
+        @if($can['approve'] && in_array($run->status, ['approved', 'locked', 'paid'], true))<a class="kt-btn kt-btn-xs kt-btn-outline" href="{{ route('payroll.runs.export.payments', $run->uuid) }}">Download payment file (CSV)</a>@endif
+        @if($ledgerOn)
+            <span class="text-xs text-muted-foreground">Ledger: {{ $run->journal_id ? 'pay posted' : 'pay not posted' }}@if($run->status === 'paid') · {{ $run->payment_journal_id ? 'payment posted' : 'payment not posted' }}@endif</span>
+            @if($can['approve'] && $ledgerReady && in_array($run->status, ['locked', 'paid'], true) && ($run->journal_id === null || ($run->status === 'paid' && $run->payment_journal_id === null)))
+                <form method="POST" action="{{ route('payroll.runs.ledger', $run->uuid) }}">@csrf<button class="kt-btn kt-btn-xs kt-btn-outline" type="submit">Post to ledger</button></form>
+            @elseif(! $ledgerReady)
+                <span class="text-xs text-muted-foreground">Choose the ledger accounts under Setup to post automatically.</span>
+            @endif
+        @endif
+    </div>
+
     @if($run->status === 'draft' && $lines->isNotEmpty())
         <div class="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">This run changed since it was last calculated. Calculate it again before approving.</div>
     @endif

@@ -18,9 +18,11 @@ use App\Modules\Payroll\RulePacks\RulePackRegistry;
 use App\Modules\Payroll\Support\LineItem;
 use App\Modules\Payroll\Support\PayInputProvider;
 use Carbon\CarbonInterface;
+use Closure;
 use DomainException;
 use Illuminate\Container\Attributes\Tag;
 use Illuminate\Support\Facades\DB;
+use Throwable;
 
 /**
  * Runs payroll through its lifecycle. A run is only editable while draft or calculated; once approved
@@ -32,6 +34,7 @@ final class PayrollRunService
     public function __construct(
         private readonly PayslipCalculator $calculator,
         private readonly RulePackRegistry $packs,
+        private readonly PayrollLedger $ledger,
         #[Tag('payroll.pay-inputs')] private readonly iterable $inputProviders = [],
     ) {}
 
@@ -157,14 +160,18 @@ final class PayrollRunService
     {
         $this->assertStatus($run, PayrollRun::APPROVED, 'lock');
 
-        return $this->advance($run, ['status' => PayrollRun::LOCKED, 'locked_at' => now()], $actor, 'locked');
+        $run = $this->advance($run, ['status' => PayrollRun::LOCKED, 'locked_at' => now()], $actor, 'locked');
+
+        return $this->postWhenReady($run, $actor, fn (PayrollRun $row): PayrollRun => $this->ledger->postPay($row, $actor), 'ledger posted');
     }
 
     public function markPaid(PayrollRun $run, ?string $actor = null): PayrollRun
     {
         $this->assertStatus($run, PayrollRun::LOCKED, 'mark as paid');
 
-        return $this->advance($run, ['status' => PayrollRun::PAID, 'paid_at' => now()], $actor, 'paid');
+        $run = $this->advance($run, ['status' => PayrollRun::PAID, 'paid_at' => now()], $actor, 'paid');
+
+        return $run->journal_id === null ? $run : $this->postWhenReady($run, $actor, fn (PayrollRun $row): PayrollRun => $this->ledger->postPayment($row, $actor), 'payment posted');
     }
 
     public function cancel(PayrollRun $run, ?string $actor = null): PayrollRun
@@ -226,6 +233,31 @@ final class PayrollRunService
             return $line->gross !== $row['result']['gross'] || $line->deductions !== $row['result']['deductions']
                 || $line->net !== $row['result']['net'] || $line->employer !== $row['result']['employer'];
         });
+    }
+
+    /**
+     * Posts to the ledger when Finance is on and every account is chosen. A ledger problem never undoes the
+     * payroll step that triggered it: the run stays as it is and can be posted by hand.
+     *
+     * @param  Closure(PayrollRun): PayrollRun  $post
+     */
+    private function postWhenReady(PayrollRun $run, ?string $actor, Closure $post, string $action): PayrollRun
+    {
+        if (! $this->ledger->isAvailable($run->tenant_id) || ! $this->ledger->settings($run->tenant_id)->isComplete()) {
+            return $run;
+        }
+
+        try {
+            $posted = $post($run);
+            $this->log($posted, $actor, $action);
+
+            return $posted;
+        } catch (Throwable $error) {
+            report($error);
+            $this->log($run, $actor, 'ledger failed', mb_substr($error->getMessage(), 0, 200));
+
+            return $run;
+        }
     }
 
     private function open(PayGroup $group, CarbonInterface $start, CarbonInterface $end, CarbonInterface $payDate, string $kind, ?int $adjusts, ?string $actor): PayrollRun

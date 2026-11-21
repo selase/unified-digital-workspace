@@ -3,30 +3,14 @@
 declare(strict_types=1);
 
 use App\Models\Tenant;
-use App\Models\User;
 use App\Modules\HrmsCore\Models\Employees\Employee;
 use App\Modules\Payroll\Models\PayGroup;
 use App\Modules\Payroll\Models\PayItem;
 use App\Modules\Payroll\Models\PayProfile;
 use App\Modules\Payroll\Models\PayrollRun;
 use App\Modules\Payroll\Services\PayrollRunService;
-use Illuminate\Support\Str;
-use Spatie\Permission\Models\Permission;
 
-/**
- * @param  list<string>  $permissions
- * @return array{0: User, 1: Tenant}
- */
-function payrollUser(array $permissions): array
-{
-    [$user, $tenant] = createPayrollContext();
-    foreach (config('modules.payroll.permissions') as $permission) {
-        Permission::firstOrCreate(['name' => $permission, 'guard_name' => 'web'], ['category' => 'payroll', 'uuid' => (string) Str::uuid()]);
-    }
-    $user->givePermissionTo($permissions);
-
-    return [$user, $tenant];
-}
+require_once __DIR__.'/PayrollTestHelpers.php';
 
 describe('Payroll access', function (): void {
     test('screens need the view permission', function (): void {
@@ -73,7 +57,7 @@ describe('Payroll setup screens', function (): void {
         expect(PayItem::query()->firstOrFail())->code->toBe('PEN')->value->toBe(550)->auto_apply->toBeTrue();
 
         $employee = Employee::factory()->forTenant($tenant->id)->create(['is_active' => true]);
-        $this->actingAs($user)->post(route('payroll.setup.profiles.save'), ['employee_id' => $employee->id, 'pay_group_id' => $group->id, 'basic_override' => '1500.50', 'is_payable' => 1])->assertSessionHas('success');
+        $this->actingAs($user)->post(route('payroll.setup.profiles.save'), ['employee_id' => $employee->id, 'pay_group_id' => $group->id, 'basic_override' => '1500.50', 'payment_method' => 'cash', 'is_payable' => 1])->assertSessionHas('success');
         expect(PayProfile::query()->firstOrFail()->basic_override)->toBe(150_050);
 
         $this->actingAs($user)->get(route('payroll.setup.index'))->assertSee('Monthly staff')->assertSee('Pension')->assertSee('5.5% of basic pay');
@@ -108,7 +92,7 @@ describe('Payroll setup screens', function (): void {
         $employee = Employee::factory()->forTenant($tenant->id)->create(['is_active' => true]);
         $foreign = payGroup(Tenant::factory()->create(), 'Theirs');
 
-        $this->actingAs($user)->post(route('payroll.setup.profiles.save'), ['employee_id' => $employee->id, 'pay_group_id' => $foreign->id])->assertNotFound();
+        $this->actingAs($user)->post(route('payroll.setup.profiles.save'), ['employee_id' => $employee->id, 'pay_group_id' => $foreign->id, 'payment_method' => 'bank'])->assertNotFound();
         expect(PayProfile::query()->count())->toBe(0);
     });
 });

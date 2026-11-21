@@ -11,6 +11,8 @@ use App\Modules\Payroll\Services\PayrollRunService;
 use App\Modules\Payroll\Support\PayInput;
 use App\Modules\Payroll\Support\PayInputProvider;
 
+require_once __DIR__.'/PayrollTestHelpers.php';
+
 function hourlyGroup(App\Models\Tenant $tenant, ?int $overtimeAfterHours = null, int $overtimeRate = 15000): PayGroup
 {
     return PayGroup::query()->create([
