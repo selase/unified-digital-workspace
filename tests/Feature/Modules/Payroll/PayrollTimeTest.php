@@ -157,3 +157,22 @@ describe('Time settings on screen', function (): void {
         $this->actingAs($user)->post(route('payroll.setup.groups.store'), ['name' => 'Bad', 'currency' => 'GHS', 'rule_pack' => 'manual', 'basis' => 'weekly'])->assertSessionHasErrors('basis');
     });
 });
+
+describe('Overtime across a period boundary', function (): void {
+    test('a week split between two periods pays overtime on the days that cross the threshold', function (): void {
+        [, $tenant] = createPayrollContext();
+        $group = hourlyGroup($tenant, overtimeAfterHours: 40, overtimeRate: 15000);
+        $employee = hourlyEmployee($tenant, $group, 2_000);
+        timesheet($tenant, $employee, '2026-11-23', ['2026-11-23' => 10, '2026-11-24' => 10, '2026-11-25' => 10, '2026-11-26' => 10, '2026-11-27' => 6, '2026-12-01' => 0]);
+        timesheet($tenant, $employee, '2026-11-30', ['2026-11-30' => 8, '2026-12-01' => 8]);
+        $service = app(PayrollRunService::class);
+
+        $november = $service->calculate(novemberRun($group))->lines()->with('items')->firstOrFail();
+        expect($november->items->firstWhere('code', 'HRS')->amount)->toBe(48 * 2_000)
+            ->and($november->items->firstWhere('code', 'OT')->amount)->toBe(6 * 3_000);
+
+        $december = $service->create($group, Carbon\Carbon::parse('2026-12-01'), Carbon\Carbon::parse('2026-12-31'), Carbon\Carbon::parse('2026-12-28'));
+        $line = $service->calculate($december)->lines()->with('items')->firstOrFail();
+        expect($line->items->firstWhere('code', 'HRS')->amount)->toBe(8 * 2_000)->and($line->items->firstWhere('code', 'OT'))->toBeNull();
+    });
+});

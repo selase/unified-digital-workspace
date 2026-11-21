@@ -16,8 +16,8 @@ use App\Modules\Payroll\Support\PayInputProvider;
 
 /**
  * Pays hourly groups from approved timesheets. Only entries dated inside the period count, and only on approved
- * timesheets. Overtime is judged week by week, on the hours inside the period, so a week split across two
- * periods can under-count overtime at the boundary.
+ * timesheets. Overtime is judged on the whole timesheet week, in date order, and only the days inside the period are
+ * paid, so a week split across two periods is neither over- nor under-counted.
  */
 final class TimesheetPayInput implements PayInputProvider
 {
@@ -36,10 +36,10 @@ final class TimesheetPayInput implements PayInputProvider
             $warnings[] = $unapproved.' timesheet(s) not yet approved are not paid.';
         }
 
-        $weeks = TimesheetEntry::query()
-            ->whereIn('timesheet_id', Timesheet::query()->where('tenant_id', $run->tenant_id)->where('employee_id', $employee->id)->where('status', Timesheet::STATUS_APPROVED)->select('id'))
-            ->whereBetween('work_date', [$run->period_start->toDateString(), $run->period_end->toDateString()])
-            ->get()->groupBy('timesheet_id')->map(fn ($entries): int => (int) $entries->sum('minutes'));
+        $entries = TimesheetEntry::query()
+            ->whereIn('timesheet_id', Timesheet::query()->where('tenant_id', $run->tenant_id)->where('employee_id', $employee->id)->where('status', Timesheet::STATUS_APPROVED)
+                ->whereHas('entries', fn ($query) => $query->whereBetween('work_date', [$run->period_start->toDateString(), $run->period_end->toDateString()]))->select('id'))
+            ->orderBy('work_date')->orderBy('id')->get()->groupBy('timesheet_id');
 
         if ($profile->hourly_rate === null || $profile->hourly_rate <= 0) {
             return new PayInput([], [...$warnings, 'No hourly rate is set for this employee.']);
@@ -48,10 +48,18 @@ final class TimesheetPayInput implements PayInputProvider
         $threshold = $group->overtime_after_minutes;
         $regular = 0;
         $overtime = 0;
-        foreach ($weeks as $minutes) {
-            $over = $threshold === null ? 0 : max(0, $minutes - $threshold);
-            $overtime += $over;
-            $regular += $minutes - $over;
+        foreach ($entries as $weekEntries) {
+            $worked = 0;
+            foreach ($weekEntries as $entry) {
+                $before = $worked;
+                $worked += $entry->minutes;
+                if ($entry->work_date->lt($run->period_start->copy()->startOfDay()) || $entry->work_date->gt($run->period_end->copy()->endOfDay())) {
+                    continue;
+                }
+                $over = $threshold === null ? 0 : max(0, $worked - max($before, $threshold));
+                $overtime += $over;
+                $regular += $entry->minutes - $over;
+            }
         }
 
         $items = [];
