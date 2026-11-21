@@ -65,6 +65,19 @@ final class HrmsCredentialController extends Controller
         return back()->with('success', 'Credential type added.');
     }
 
+    public function addStarterTypes(Request $request): RedirectResponse
+    {
+        abort_unless($request->user()?->can('hrms.credentials.manage'), 403);
+        $tenantId = $this->tenantId($request);
+        $added = 0;
+        foreach (CredentialType::STARTER_TYPES as $type) {
+            $created = CredentialType::query()->firstOrCreate(['tenant_id' => $tenantId, 'name' => $type['name']], $type + ['is_required' => false, 'is_active' => true]);
+            $added += $created->wasRecentlyCreated ? 1 : 0;
+        }
+
+        return back()->with('success', $added === 0 ? 'The common credential types are already in your list.' : $added.' common credential type(s) added. Mark the ones staff must hold as required.');
+    }
+
     public function updateType(SaveCredentialTypeRequest $request, string $type): RedirectResponse
     {
         $model = $this->typeFor($request, $type);

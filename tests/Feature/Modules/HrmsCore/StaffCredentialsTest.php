@@ -211,7 +211,62 @@ describe('Expiry alerts', function (): void {
         expect($user->notifications()->count())->toBe(4);
     });
 
+    test('an alert that failed to send is tried again on the next run', function (): void {
+        [$user, $tenant, $employee] = createCredentialContext();
+        if (! Illuminate\Support\Facades\Schema::hasTable('alert_rules')) {
+            $this->markTestSkipped('Alert tables are not available in this environment.');
+        }
+        AlertRule::query()->create(['tenant_id' => $tenant->id, 'name' => 'Credentials', 'event' => AlertEvent::CREDENTIAL_EXPIRING, 'is_active' => true, 'channels' => ['database'], 'recipients' => []]);
+        heldCredential($tenant, $employee, credentialType($tenant), '2026-12-31');
+        $real = Illuminate\Support\Facades\Notification::getFacadeRoot();
+        $failing = new ArrayObject(['on' => true]);
+        Illuminate\Support\Facades\Notification::swap(new class($real, $failing)
+        {
+            public function __construct(private object $real, private ArrayObject $failing) {}
+
+            public function __call(string $method, array $arguments): mixed
+            {
+                if ($method === 'send' && $this->failing['on']) {
+                    throw new RuntimeException('mail transport down');
+                }
+
+                return $this->real->{$method}(...$arguments);
+            }
+        });
+        $alerts = app(CredentialExpiryAlerts::class);
+
+        $alerts->run(Carbon::parse('2026-11-10'));
+        expect($user->notifications()->count())->toBe(0);
+
+        expect(App\Models\AlertDelivery::query()->count())->toBe(0);
+        $failing['on'] = false;
+        Illuminate\Support\Facades\Notification::swap($real);
+        $alerts->run(Carbon::parse('2026-11-11'));
+        $alerts->run(Carbon::parse('2026-11-12'));
+        expect($user->notifications()->count())->toBe(1);
+    });
+
     test('the nightly command is registered', function (): void {
         expect(array_keys(Illuminate\Support\Facades\Artisan::all()))->toContain('hrms:alert-credentials');
+    });
+});
+
+describe('Starter credential types', function (): void {
+    test('common types are added once, never required by default, and never overwrite existing ones', function (): void {
+        [$user, $tenant] = createCredentialContext();
+        credentialType($tenant, 'TB screening', required: true);
+
+        $this->actingAs($user)->post(route('hrms-core.credentials.types.starter'))->assertSessionHas('success');
+        $this->actingAs($user)->post(route('hrms-core.credentials.types.starter'))->assertSessionHas('success');
+
+        expect(CredentialType::query()->where('tenant_id', $tenant->id)->count())->toBe(count(CredentialType::STARTER_TYPES))
+            ->and(CredentialType::query()->where('name', 'TB screening')->firstOrFail()->is_required)->toBeTrue()
+            ->and(CredentialType::query()->where('name', 'First aid and CPR')->firstOrFail()->is_required)->toBeFalse();
+    });
+
+    test('adding the common types needs the manage permission', function (): void {
+        [$user] = createCredentialContext(['hrms.credentials.view']);
+
+        $this->actingAs($user)->post(route('hrms-core.credentials.types.starter'))->assertForbidden();
     });
 });

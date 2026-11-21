@@ -34,6 +34,15 @@ final class CredentialType extends Model
         'other' => 'Other',
     ];
 
+    /** Common credentials offered as a one-click starting list; none is required until the organisation decides it is. */
+    public const STARTER_TYPES = [
+        ['name' => 'Professional licence or registration', 'category' => 'licence', 'requires_expiry' => true],
+        ['name' => 'Criminal background check', 'category' => 'clearance', 'requires_expiry' => true],
+        ['name' => 'TB screening', 'category' => 'health', 'requires_expiry' => true],
+        ['name' => 'First aid and CPR', 'category' => 'training', 'requires_expiry' => true],
+        ['name' => 'Safeguarding training', 'category' => 'training', 'requires_expiry' => true],
+    ];
+
     protected $table = 'hrms_credential_types';
 
     protected $fillable = ['tenant_id', 'name', 'category', 'requires_expiry', 'is_required', 'is_active'];

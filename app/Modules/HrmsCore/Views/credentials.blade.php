@@ -77,7 +77,10 @@
             </div>
             <div class="kt-card">
                 <div class="kt-card-content">
-                    <h2 class="mb-3 text-sm font-semibold">Credential types</h2>
+                    <div class="mb-3 flex items-center justify-between gap-3">
+                        <h2 class="text-sm font-semibold">Credential types</h2>
+                        <form method="POST" action="{{ route('hrms-core.credentials.types.starter') }}">@csrf<button class="kt-btn kt-btn-xs kt-btn-outline" type="submit">Add common types</button></form>
+                    </div>
                     <ul class="mb-4 grid gap-2 text-sm">
                         @foreach($types as $type)
                             <li class="flex items-center justify-between gap-3 rounded-lg bg-muted/30 p-2">

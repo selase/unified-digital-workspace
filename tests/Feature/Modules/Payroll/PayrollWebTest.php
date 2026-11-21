@@ -87,6 +87,21 @@ describe('Payroll setup screens', function (): void {
         expect($levy->refresh()->value)->toBe(200)->and($casuals->refresh()->name)->toBe('Casuals');
     });
 
+    test('a pay item can be edited from the screen and the setup page warns beyond 50 paid employees', function (): void {
+        [$user, $tenant] = payrollUser(['payroll.view', 'payroll.manage']);
+        $group = payGroup($tenant);
+        $item = payItem($tenant, 'PEN', 'deduction', 'percent', 500, ['name' => 'Pension']);
+
+        $this->actingAs($user)->get(route('payroll.setup.index'))->assertSee('Save item')->assertDontSee('covers up to 50 paid employees');
+        $this->actingAs($user)->put(route('payroll.setup.items.update', $item->uuid), ['code' => 'PEN', 'name' => 'Pension (employee)', 'kind' => 'deduction', 'calc' => 'percent', 'base' => 'basic', 'amount' => '5.5', 'auto_apply' => 1, 'is_active' => 1])->assertSessionHas('success');
+        expect($item->refresh()->value)->toBe(550)->and($item->name)->toBe('Pension (employee)');
+
+        foreach (range(1, 51) as $ignored) {
+            paidEmployee($tenant, $group);
+        }
+        $this->actingAs($user)->get(route('payroll.setup.index'))->assertSee('covers up to 50 paid employees');
+    });
+
     test('another organisation\'s pay group cannot be used', function (): void {
         [$user, $tenant] = payrollUser(['payroll.view', 'payroll.manage']);
         $employee = Employee::factory()->forTenant($tenant->id)->create(['is_active' => true]);

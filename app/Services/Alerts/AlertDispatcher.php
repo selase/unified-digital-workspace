@@ -46,6 +46,7 @@ final class AlertDispatcher
                     Notification::send($recipient, new AlertNotification($event, $title, $body, $deliverable, $url));
                     $notified++;
                 } catch (Throwable $error) {
+                    $this->release($rule, $dedupKey, $key);
                     Log::warning('Alert could not be sent', ['tenant' => $tenant->id, 'event' => $event, 'error' => $error->getMessage()]);
                 }
             }
@@ -105,6 +106,12 @@ final class AlertDispatcher
         }
 
         return $found;
+    }
+
+    /** A send that failed is un-claimed, so the next run tries this recipient again instead of skipping it. */
+    private function release(AlertRule $rule, string $dedupKey, string $recipient): void
+    {
+        AlertDelivery::query()->where('alert_rule_id', $rule->id)->where('dedup_key', $dedupKey)->where('recipient', $recipient)->delete();
     }
 
     /** @param list<string> $channels */

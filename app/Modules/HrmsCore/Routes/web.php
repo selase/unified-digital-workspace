@@ -184,6 +184,7 @@ Route::prefix('attendance')->name('attendance.')->group(function (): void {
 Route::prefix('credentials')->name('credentials.')->group(function (): void {
     Route::get('/', [HrmsCredentialController::class, 'index'])->name('index');
     Route::post('/types', [HrmsCredentialController::class, 'storeType'])->name('types.store');
+    Route::post('/types/starter', [HrmsCredentialController::class, 'addStarterTypes'])->name('types.starter');
     Route::put('/types/{type}', [HrmsCredentialController::class, 'updateType'])->name('types.update');
     Route::post('/', [HrmsCredentialController::class, 'store'])->name('store');
     Route::put('/{credential}', [HrmsCredentialController::class, 'update'])->name('update');

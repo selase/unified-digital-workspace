@@ -38,6 +38,7 @@ final class PayrollSetupController extends Controller
                 ->sortBy(fn (PayProfile $profile): string => (string) $profile->employee?->first_name)->values(),
             'employees' => Employee::query()->where('tenant_id', $tenantId)->where('is_active', true)->orderBy('first_name')->get(['id', 'tenant_id', 'first_name', 'last_name', 'employee_staff_id']),
             'packs' => $packs->options(),
+            'paidCount' => PayProfile::query()->where('tenant_id', $tenantId)->where('is_payable', true)->count(),
             'ledgerOn' => $ledger->isAvailable($tenantId),
             'ledgerSettings' => $ledger->settings($tenantId),
             'accounts' => $ledger->isAvailable($tenantId) ? FinAccount::query()->where('tenant_id', $tenantId)->orderBy('code')->get()->groupBy('type') : collect(),

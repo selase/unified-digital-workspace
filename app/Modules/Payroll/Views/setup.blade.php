@@ -18,6 +18,10 @@
 
     @include('payroll::partials-alerts')
 
+    @if($paidCount > 50)
+        <div class="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">{{ $paidCount }} employees are set up for payroll. The Payroll package covers up to 50 paid employees; talk to us about a larger plan.</div>
+    @endif
+
     <div class="kt-card"><div class="kt-card-content">
         <h2 class="mb-3 text-sm font-semibold">Pay groups</h2>
         <ul class="mb-4 grid gap-2 text-sm">
@@ -61,16 +65,33 @@
     <div class="kt-card"><div class="kt-card-content">
         <h2 class="mb-3 text-sm font-semibold">Pay items</h2>
         <div class="mb-4 overflow-x-auto"><table class="w-full text-left text-sm">
-            <thead><tr class="text-muted-foreground"><th class="py-2 pr-4">Code</th><th class="py-2 pr-4">Name</th><th class="py-2 pr-4">Type</th><th class="py-2 pr-4">Amount</th><th class="py-2 pr-4">Applies</th></tr></thead>
+            <thead><tr class="text-muted-foreground"><th class="py-2 pr-4">Code</th><th class="py-2 pr-4">Name</th><th class="py-2 pr-4">Type</th><th class="py-2 pr-4">Amount</th><th class="py-2 pr-4">Applies</th>@if($canManage)<th class="py-2"></th>@endif</tr></thead>
             <tbody>
             @forelse($items as $item)
                 <tr class="border-t border-border/40">
                     <td class="py-2 pr-4">{{ $item->code }}</td><td class="py-2 pr-4">{{ $item->name }}@unless($item->is_active) <span class="text-xs text-muted-foreground">(inactive)</span>@endunless</td>
                     <td class="py-2 pr-4">{{ PayItem::KINDS[$item->kind] }}</td><td class="py-2 pr-4">{{ $show($item) }}</td>
                     <td class="py-2 pr-4">{{ $item->auto_apply ? ($item->pay_group_id ? 'One pay group' : 'Everyone') : 'Assigned only' }}</td>
+                    @if($canManage)
+                        <td class="py-2 text-right">
+                            <details class="text-left"><summary class="kt-btn kt-btn-xs kt-btn-outline cursor-pointer">Edit</summary>
+                                <form method="POST" action="{{ route('payroll.setup.items.update', $item->uuid) }}" class="mt-2 grid gap-2 rounded-lg bg-muted/30 p-3 text-xs sm:grid-cols-3">
+                                    @csrf @method('PUT')
+                                    <input name="code" value="{{ $item->code }}" required class="kt-input"><input name="name" value="{{ $item->name }}" required class="kt-input sm:col-span-2">
+                                    <select name="kind" class="kt-input">@foreach(PayItem::KINDS as $key => $label)<option value="{{ $key }}" @selected($item->kind === $key)>{{ $label }}</option>@endforeach</select>
+                                    <select name="calc" class="kt-input"><option value="fixed" @selected($item->calc === 'fixed')>Fixed amount</option><option value="percent" @selected($item->calc === 'percent')>Percent</option></select>
+                                    <select name="base" class="kt-input">@foreach(PayItem::BASES as $key => $label)<option value="{{ $key }}" @selected($item->base === $key)>Percent of {{ strtolower($label) }}</option>@endforeach</select>
+                                    <input name="amount" type="number" step="0.01" min="0" required value="{{ $item->value / 100 }}" class="kt-input">
+                                    <select name="pay_group_id" class="kt-input"><option value="">All pay groups</option>@foreach($groups as $group)<option value="{{ $group->id }}" @selected($item->pay_group_id === $group->id)>{{ $group->name }} only</option>@endforeach</select>
+                                    <div class="grid gap-1 sm:col-span-3"><label><input type="checkbox" name="auto_apply" value="1" @checked($item->auto_apply)> Apply to everyone in the pay group</label><label><input type="checkbox" name="is_taxable" value="1" @checked($item->is_taxable)> Taxable pay</label><label><input type="checkbox" name="is_pensionable" value="1" @checked($item->is_pensionable)> Pensionable pay</label><label><input type="checkbox" name="is_active" value="1" @checked($item->is_active)> Active</label></div>
+                                    <button class="kt-btn kt-btn-primary kt-btn-sm sm:col-span-3" type="submit">Save item</button>
+                                </form>
+                            </details>
+                        </td>
+                    @endif
                 </tr>
             @empty
-                <tr><td colspan="5" class="py-4 text-center text-muted-foreground">No pay items yet. Basic pay and allowances come from HR automatically.</td></tr>
+                <tr><td colspan="6" class="py-4 text-center text-muted-foreground">No pay items yet. Basic pay and allowances come from HR automatically.</td></tr>
             @endforelse
             </tbody>
         </table></div>
