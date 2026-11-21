@@ -104,7 +104,9 @@ final class CardOnFileService
             $lastAttempt = data_get($invoice->meta, 'autocharge.last_attempt_at');
             $method = $invoice->tenant !== null ? $this->methodFor($invoice->tenant) : null;
 
-            if ($method === null || $attempts >= self::MAX_ATTEMPTS || ($lastAttempt !== null && Carbon::parse($lastAttempt)->isToday())) {
+            $alreadyCharged = data_get($invoice->meta, 'autocharge.charged_reference') !== null;
+
+            if ($method === null || $alreadyCharged || $attempts >= self::MAX_ATTEMPTS || ($lastAttempt !== null && Carbon::parse($lastAttempt)->isToday())) {
                 continue;
             }
 
@@ -120,15 +122,20 @@ final class CardOnFileService
         $reference = 'udw-auto-'.$invoice->id.'-'.$attempt;
         $metadata = ['application' => 'udworkspace', 'invoice_id' => (string) $invoice->id, 'tenant_id' => (string) $invoice->tenant_id, 'type' => 'invoice_payment', 'auto_charge' => '1'];
 
+        $charged = false;
+
         try {
             $charge = $this->gateway->chargeSavedCard($method->email, (int) round((float) $invoice->total * 100), $method->authorization_code, $reference, $metadata);
             if ($charge['status'] !== 'success') {
                 return $this->recordFailure($invoice, $attempt, $charge['message']);
             }
 
+            $charged = true;
+            $this->recordCharge($invoice, $attempt, $reference);
+
             $verified = $this->gateway->verifyTransaction($reference);
             if (($verified['status'] ?? '') !== 'success') {
-                return $this->recordFailure($invoice, $attempt, 'Charge could not be verified.');
+                return $this->holdForManualCheck($invoice, $reference, 'The charge went through but could not be verified.');
             }
 
             $this->fulfillment->fulfillInvoicePayment($invoice, (string) $verified['transaction_id'], 'paystack',
@@ -139,12 +146,34 @@ final class CardOnFileService
         } catch (DomainException $error) {
             report($error);
 
-            return $this->recordFailure($invoice, $attempt, 'The charge did not match the invoice and needs a manual check.');
+            return $charged
+                ? $this->holdForManualCheck($invoice, $reference, 'The charge went through but did not match the invoice.')
+                : $this->recordFailure($invoice, $attempt, 'The charge did not match the invoice and needs a manual check.');
         } catch (Throwable $error) {
             report($error);
 
-            return $this->recordFailure($invoice, $attempt, 'The payment provider could not be reached.');
+            return $charged
+                ? $this->holdForManualCheck($invoice, $reference, 'The charge went through but the invoice could not be updated.')
+                : $this->recordFailure($invoice, $attempt, 'The payment provider could not be reached.');
         }
+    }
+
+    /** The card has been charged. From here the invoice must never be charged again, whatever happens next. */
+    private function recordCharge(Invoice $invoice, int $attempt, string $reference): void
+    {
+        $invoice->update(['meta' => [...($invoice->meta ?? []), 'autocharge' => [
+            'attempts' => $attempt, 'last_attempt_at' => now()->toIso8601String(), 'charged_reference' => $reference,
+        ]]]);
+    }
+
+    /** Money was taken but the invoice is not marked paid: stop automatic charging and leave it for a person to settle. */
+    private function holdForManualCheck(Invoice $invoice, string $reference, string $reason): false
+    {
+        $autocharge = (array) data_get($invoice->meta, 'autocharge', []);
+        $invoice->update(['meta' => [...($invoice->meta ?? []), 'autocharge' => [...$autocharge, 'charged_reference' => $reference, 'needs_manual_check' => true, 'last_error' => $reason]]]);
+        Log::error('Saved-card charge needs a manual check', ['invoice' => $invoice->number, 'reference' => $reference, 'reason' => $reason]);
+
+        return false;
     }
 
     private function recordFailure(Invoice $invoice, int $attempt, string $reason): false

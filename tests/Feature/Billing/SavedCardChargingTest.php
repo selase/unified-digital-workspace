@@ -152,3 +152,45 @@ it('offers the consent box on the payment page only when the feature is on, and 
     app(App\Services\Billing\InvoiceCheckoutService::class)->checkout($invoice, true);
     Http::assertSent(fn ($request) => data_get($request->data(), 'metadata.save_card') === '1' && data_get($request->data(), 'metadata.consent_version') === 'v1');
 });
+
+it('never charges the card again when a charge went through but the invoice could not be settled', function (): void {
+    config(['billing.card_autocharge_enabled' => true]);
+    $tenant = Tenant::factory()->create();
+    savedCard($tenant);
+    $invoice = dueInvoice($tenant);
+    Http::fake([
+        '*/transaction/charge_authorization' => Http::response(['data' => ['status' => 'success']]),
+        '*/transaction/verify/*' => Http::response(['data' => ['status' => 'success', 'amount' => 100, 'currency' => 'GHS', 'id' => 55002, 'metadata' => ['application' => 'udworkspace', 'invoice_id' => $invoice->id, 'tenant_id' => $tenant->id]]]),
+    ]);
+    $service = app(CardOnFileService::class);
+
+    expect($service->chargeDueInvoices())->toBe(0);
+    $meta = data_get($invoice->fresh()->meta, 'autocharge');
+    expect($invoice->fresh()->status)->toBe(Invoice::STATUS_ISSUED)
+        ->and($meta['needs_manual_check'])->toBeTrue()->and($meta['charged_reference'])->toBe('udw-auto-'.$invoice->id.'-1');
+
+    foreach ([1, 2, 3] as $day) {
+        $this->travel($day)->days();
+        $service->chargeDueInvoices();
+    }
+    Http::assertSentCount(2);
+});
+
+it('does not charge again when the charge could not be verified afterwards', function (): void {
+    config(['billing.card_autocharge_enabled' => true]);
+    $tenant = Tenant::factory()->create();
+    savedCard($tenant);
+    $invoice = dueInvoice($tenant);
+    Http::fake([
+        '*/transaction/charge_authorization' => Http::response(['data' => ['status' => 'success']]),
+        '*/transaction/verify/*' => Http::response(['data' => ['status' => 'abandoned']]),
+    ]);
+    $service = app(CardOnFileService::class);
+
+    $service->chargeDueInvoices();
+    $this->travel(2)->days();
+    $service->chargeDueInvoices();
+
+    Http::assertSentCount(2);
+    expect(data_get($invoice->fresh()->meta, 'autocharge.needs_manual_check'))->toBeTrue();
+});

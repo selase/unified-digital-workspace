@@ -75,7 +75,7 @@ final class PledgeChargeService
             return false;
         }
 
-        $reference = 'plg-'.$pledge->uuid.'-'.$pledge->next_due_on->format('Ymd');
+        $reference = 'plg-'.$pledge->uuid.'-'.$pledge->next_due_on->format('Ymd').'-'.($pledge->charge_failures + 1);
         $pledge->forceFill(['last_charge_attempt_on' => today()])->save();
 
         try {
@@ -88,7 +88,14 @@ final class PledgeChargeService
         }
 
         if ($result['paid'] && $result['amount'] === $pledge->amount) {
-            $this->giving->recordAutomaticCharge($pledge, $result['reference'], $result['amount']);
+            try {
+                $this->giving->recordAutomaticCharge($pledge, $result['reference'], $result['amount']);
+            } catch (Throwable $error) {
+                report($error);
+                $this->holdForManualCheck($tenant, $pledge, $result['reference']);
+
+                return false;
+            }
 
             return true;
         }
@@ -103,6 +110,21 @@ final class PledgeChargeService
         $pledge->forceFill(['auto_charge' => false, 'authorization_code' => null, 'card_last4' => null, 'card_brand' => null, 'charge_failures' => 0, 'last_charge_error' => null])->save();
 
         return $pledge;
+    }
+
+    /** The donor was charged but the gift was not recorded. Stop charging so they are never charged twice, and tell staff. */
+    private function holdForManualCheck(Tenant $tenant, DonPledge $pledge, string $reference): void
+    {
+        $this->stopAutoCharge($pledge)->forceFill(['last_charge_error' => mb_substr('Charged at the provider but not recorded. Reference '.$reference.'. Check and record it by hand.', 0, 250)])->save();
+
+        $this->alerts->dispatchSafely(
+            $tenant,
+            AlertEvent::PLEDGE_CHARGE_FAILED,
+            'Pledge charge needs a manual check',
+            $pledge->donor->name.' was charged (reference '.$reference.') but the gift could not be recorded. Automatic charging has been stopped for this pledge; please record the gift by hand.',
+            'pledge-charge-hold-'.$pledge->id.'-'.today()->format('Ymd'),
+            route('donations.pledges.index', [], false),
+        );
     }
 
     private function recordFailure(Tenant $tenant, DonPledge $pledge, string $message): void

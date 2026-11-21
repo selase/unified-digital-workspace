@@ -474,6 +474,50 @@ describe('Online giving', function (): void {
             ->and(DonDonation::query()->count())->toBe(0)->and($fresh->status)->toBe('active');
     });
 
+    test('each retry uses a new payment reference so the provider does not reject it as a duplicate', function (): void {
+        Mail::fake();
+        [, $tenant] = createDonationsContext();
+        connectGivingGateway($tenant);
+        $pledge = app(PledgeService::class)->create($tenant->id, demoDonor($tenant), 25_000, ['frequency' => 'monthly', 'starts_on' => today()->subDay()->toDateString()]);
+        $pledge->forceFill(['auto_charge' => true, 'authorization_code' => 'AUTH_x', 'card_last4' => '4081'])->save();
+        Http::fake(['api.paystack.co/transaction/charge_authorization' => Http::response(['status' => false, 'data' => ['status' => 'failed', 'gateway_response' => 'Insufficient funds']])]);
+
+        foreach ([0, 1, 2] as $day) {
+            Illuminate\Support\Carbon::setTestNow(today()->addDays($day)->setTime(7, 0));
+            $this->artisan('donations:charge-pledges')->assertSuccessful();
+        }
+        Illuminate\Support\Carbon::setTestNow();
+
+        $references = Http::recorded()->map(fn (array $pair): string => $pair[0]['reference'])->all();
+        expect($references)->toHaveCount(3)->and(array_unique($references))->toHaveCount(3);
+    });
+
+    test('a charge that cannot be recorded stops automatic charging so the donor is never charged twice', function (): void {
+        Mail::fake();
+        [, $tenant] = createDonationsContext();
+        connectGivingGateway($tenant);
+        $pledge = app(PledgeService::class)->create($tenant->id, demoDonor($tenant), 25_000, ['frequency' => 'monthly', 'starts_on' => today()->subDay()->toDateString()]);
+        $pledge->forceFill(['auto_charge' => true, 'authorization_code' => 'AUTH_x', 'card_last4' => '4081'])->save();
+        Http::fake(['api.paystack.co/transaction/charge_authorization' => Http::response(['status' => true, 'data' => ['status' => 'success', 'amount' => 25_000, 'reference' => 'plg-test']])]);
+        DonDonation::creating(function (): void {
+            throw new RuntimeException('database unavailable');
+        });
+
+        try {
+            $this->artisan('donations:charge-pledges')->assertSuccessful();
+            Illuminate\Support\Carbon::setTestNow(today()->addDay()->setTime(7, 0));
+            $this->artisan('donations:charge-pledges')->assertSuccessful();
+        } finally {
+            Illuminate\Support\Carbon::setTestNow();
+            DonDonation::flushEventListeners();
+            DonDonation::clearBootedModels();
+        }
+
+        Http::assertSentCount(1);
+        $fresh = $pledge->fresh();
+        expect($fresh->auto_charge)->toBeFalse()->and($fresh->authorization_code)->toBeNull()->and($fresh->last_charge_error)->toContain('not recorded');
+    });
+
     test('the donor and staff can both stop automatic charges', function (): void {
         [$user, $tenant] = createDonationsContext();
         $pledge = app(PledgeService::class)->create($tenant->id, demoDonor($tenant), 25_000, ['frequency' => 'monthly', 'starts_on' => today()->toDateString()]);
