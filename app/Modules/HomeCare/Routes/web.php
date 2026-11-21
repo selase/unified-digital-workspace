@@ -1,0 +1,26 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Modules\HomeCare\Http\Controllers\AssessmentController;
+use App\Modules\HomeCare\Http\Controllers\CarePlanController;
+use App\Modules\HomeCare\Http\Controllers\ClientController;
+use Illuminate\Support\Facades\Route;
+
+Route::get('/', [ClientController::class, 'index'])->name('index');
+Route::post('/clients', [ClientController::class, 'store'])->name('clients.store');
+Route::get('/clients/{client}', [ClientController::class, 'show'])->name('clients.show');
+Route::put('/clients/{client}', [ClientController::class, 'update'])->name('clients.update');
+Route::post('/clients/{client}/status', [ClientController::class, 'status'])->name('clients.status');
+Route::post('/clients/{client}/contacts', [ClientController::class, 'addContact'])->name('clients.contacts.store');
+Route::delete('/clients/{client}/contacts/{contact}', [ClientController::class, 'removeContact'])->name('clients.contacts.destroy');
+
+Route::post('/clients/{client}/assessments', [AssessmentController::class, 'start'])->name('assessments.start');
+Route::put('/assessments/{assessment}', [AssessmentController::class, 'save'])->name('assessments.save');
+Route::post('/assessments/{assessment}/finalise', [AssessmentController::class, 'finalise'])->name('assessments.finalise');
+
+Route::post('/clients/{client}/plans', [CarePlanController::class, 'draft'])->name('plans.draft');
+Route::put('/plans/{plan}', [CarePlanController::class, 'update'])->name('plans.update');
+Route::post('/plans/{plan}/tasks', [CarePlanController::class, 'addTask'])->name('plans.tasks.store');
+Route::delete('/plans/{plan}/tasks/{task}', [CarePlanController::class, 'removeTask'])->name('plans.tasks.destroy');
+Route::post('/plans/{plan}/approve', [CarePlanController::class, 'approve'])->name('plans.approve');

@@ -903,6 +903,23 @@ final class WorkspaceNavigation
                     ],
                 ],
             ],
+            'home-care' => [
+                'label' => 'Home Care',
+                'icon' => 'ki-filled ki-heart',
+                'permission' => 'homecare.view',
+                'home_route' => 'home-care.index',
+                'sidebar' => [
+                    ['label' => 'Clients', 'route' => 'home-care.index', 'active_patterns' => ['home-care.clients.*']],
+                ],
+                'top_menu' => [
+                    [
+                        'label' => 'Home Care',
+                        'items' => [
+                            ['label' => 'Clients', 'route' => 'home-care.index'],
+                        ],
+                    ],
+                ],
+            ],
             'payroll' => [
                 'label' => 'Payroll',
                 'icon' => 'ki-filled ki-wallet',
