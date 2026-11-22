@@ -1,6 +1,6 @@
 # Care operations and Payroll build plan (21 Nov 2026)
 
-Status: approved 21 Nov 2026. A1, B1, B2 and B3 are built and live. A2 (client profile, assessments, care plans) is built and committed, not yet deployed. A3 onward not started. Every slice goes through its own short design, tests and review before it ships.
+Status: approved 21 Nov 2026. A1, B1, B2, B3 and A2 (client profile, assessments, care plans) are built and live. A3 onward not started. Every slice goes through its own short design, tests and review before it ships.
 
 ## Why this scope
 A new tenant runs a care agency that sends qualified staff into clients' homes (see the tenant document "Care Agency Platform: Research, Scope and Questions"). Their specifics (payers, state, ABA, Medicaid/EVV) are unanswered. This plan covers only what any organisation that dispatches staff to people can use, plus Payroll, which has been on hold since the HR module was built.
