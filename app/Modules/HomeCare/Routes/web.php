@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\HomeCare\Http\Controllers\AssessmentController;
+use App\Modules\HomeCare\Http\Controllers\BillingController;
 use App\Modules\HomeCare\Http\Controllers\CaregiverVisitController;
 use App\Modules\HomeCare\Http\Controllers\CarePlanController;
 use App\Modules\HomeCare\Http\Controllers\ClientController;
@@ -68,3 +69,11 @@ Route::post('/visits/review/{visit}/reopen', [VisitReviewController::class, 'reo
 Route::post('/visits/review/{visit}/manual', [VisitReviewController::class, 'manual'])->name('review.manual');
 Route::post('/incidents/{incident}/acknowledge', [VisitReviewController::class, 'acknowledgeIncident'])->name('incidents.acknowledge');
 Route::post('/incidents/{incident}/close', [VisitReviewController::class, 'closeIncident'])->name('incidents.close');
+
+Route::get('/billing', [BillingController::class, 'index'])->name('billing.index');
+Route::post('/billing/drafts', [BillingController::class, 'drafts'])->name('billing.drafts');
+Route::get('/billing/rates', [BillingController::class, 'rates'])->name('billing.rates');
+Route::post('/billing/rates', [BillingController::class, 'storeRate'])->name('billing.rates.store');
+Route::post('/billing/rates/{rate}/toggle', [BillingController::class, 'toggleRate'])->name('billing.rates.toggle');
+Route::post('/billing/settings', [BillingController::class, 'saveSettings'])->name('billing.settings');
+Route::post('/clients/{client}/billing', [BillingController::class, 'savePayer'])->name('clients.billing');

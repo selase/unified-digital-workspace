@@ -148,5 +148,8 @@
     @if($schedule)
         @include('home-care::schedule.client-section')
     @endif
+    @if($billing)
+        @include('home-care::billing.client-section')
+    @endif
 </div>
 @endsection

@@ -5,12 +5,15 @@ declare(strict_types=1);
 namespace App\Modules\HomeCare\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Models\TenantModule;
 use App\Modules\Beneficiaries\Services\BeneficiaryService;
+use App\Modules\Finance\Models\FinContact;
 use App\Modules\HomeCare\Http\Requests\ContactRequest;
 use App\Modules\HomeCare\Http\Requests\SaveClientRequest;
 use App\Modules\HomeCare\Models\HcCaregiver;
 use App\Modules\HomeCare\Models\HcCarePlan;
 use App\Modules\HomeCare\Models\HcClient;
+use App\Modules\HomeCare\Models\HcClientBilling;
 use App\Modules\HomeCare\Models\HcClientPreference;
 use App\Modules\HomeCare\Models\HcClientScheduling;
 use App\Modules\HomeCare\Models\HcContact;
@@ -75,6 +78,10 @@ final class ClientController extends Controller
             'plans' => $clinical ? $model->plans()->with('tasks')->orderByDesc('version')->get() : collect(),
             'employees' => $clinical ? Employee::query()->where('tenant_id', $tenantId)->where('is_active', true)->orderBy('first_name')->get(['id', 'tenant_id', 'first_name', 'last_name']) : collect(),
             'schedule' => $request->user()?->can('homecare.schedule.view') ? $this->scheduleData($request, $tenantId, $model) : null,
+            'billing' => $request->user()?->can('homecare.billing') && TenantModule::query()->where('tenant_id', $tenantId)->where('module_slug', 'finance')->where('is_enabled', true)->exists() ? [
+                'contacts' => FinContact::query()->where('tenant_id', $tenantId)->where('is_active', true)->orderBy('name')->get(['id', 'name']),
+                'current' => HcClientBilling::query()->where('client_id', $model->id)->first(),
+            ] : null,
             'can' => [
                 'manage' => (bool) $request->user()?->can('homecare.manage'), 'clinical' => $clinical,
                 'sensitive' => (bool) $request->user()?->can('homecare.sensitive'),
