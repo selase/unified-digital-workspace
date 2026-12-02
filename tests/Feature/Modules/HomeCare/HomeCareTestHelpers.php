@@ -14,6 +14,8 @@ use App\Services\ModuleManager;
 use App\Services\Tenancy\TenantContext;
 use App\Services\Tenancy\TenantDatabaseManager;
 use Carbon\Carbon;
+use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Str;
@@ -68,7 +70,7 @@ function scheduleSetup(Tenant $tenant, string $timezone = 'America/New_York'): v
 
 function visitTypeFor(Tenant $tenant, string $name = 'Personal care', array $overrides = []): App\Modules\HomeCare\Models\HcVisitType
 {
-    return App\Modules\HomeCare\Models\HcVisitType::query()->create(['tenant_id' => $tenant->id, 'name' => $name, 'default_minutes' => 60, ...$overrides])->refresh();
+    return App\Modules\HomeCare\Models\HcVisitType::query()->firstOrCreate(['tenant_id' => $tenant->id, 'name' => $name], ['default_minutes' => 60, ...$overrides])->refresh();
 }
 
 function activeHomeCareClient(Tenant $tenant, string $name = 'Esi Boateng'): HcClient
@@ -91,6 +93,35 @@ function caregiverFor(Tenant $tenant, array $overrides = []): Employee
 {
     $employee = Employee::factory()->forTenant($tenant->id)->create(['is_active' => true, ...$overrides]);
     App\Modules\HomeCare\Models\HcCaregiver::query()->create(['tenant_id' => $tenant->id, 'employee_id' => $employee->id, 'is_active' => true]);
+
+    return $employee;
+}
+
+function schedulingMonday(): CarbonImmutable
+{
+    return CarbonImmutable::now('America/New_York')->next(CarbonInterface::MONDAY)->addWeek()->startOfDay();
+}
+
+function visitOn(Tenant $tenant, HcClient $client, CarbonImmutable $day, string $time = '09:00', int $minutes = 60, array $overrides = []): App\Modules\HomeCare\Models\HcVisit
+{
+    $type = $overrides['type'] ?? App\Modules\HomeCare\Models\HcVisitType::query()->firstOrCreate(['tenant_id' => $tenant->id, 'name' => 'Personal care'], ['default_minutes' => 60])->refresh();
+    unset($overrides['type']);
+    $start = CarbonImmutable::parse($day->toDateString().' '.$time, 'America/New_York')->utc();
+
+    return App\Modules\HomeCare\Models\HcVisit::query()->create([
+        'tenant_id' => $tenant->id, 'client_id' => $client->id, 'visit_type_id' => $type->id, 'starts_at' => $start, 'ends_at' => $start->addMinutes($minutes),
+        'status' => App\Modules\HomeCare\Models\HcVisit::OPEN, ...$overrides,
+    ])->refresh();
+}
+
+function readyCaregiver(Tenant $tenant, array $overrides = [], bool $available = true): Employee
+{
+    $employee = caregiverFor($tenant, $overrides);
+    if ($available) {
+        foreach ([0, 1, 2, 3, 4, 5, 6] as $weekday) {
+            App\Modules\HomeCare\Models\HcAvailability::query()->create(['tenant_id' => $tenant->id, 'employee_id' => $employee->id, 'weekday' => $weekday, 'starts_at' => '06:00', 'ends_at' => '22:00']);
+        }
+    }
 
     return $employee;
 }

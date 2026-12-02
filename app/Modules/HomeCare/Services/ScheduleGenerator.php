@@ -10,6 +10,7 @@ use App\Modules\HomeCare\Models\HcCarePlan;
 use App\Modules\HomeCare\Models\HcClient;
 use App\Modules\HomeCare\Models\HcVisit;
 use App\Modules\HomeCare\Models\HcVisitTemplate;
+use App\Modules\HrmsCore\Models\Employees\Employee;
 use App\Services\Tenancy\TenantContext;
 use App\Services\Tenancy\TenantDatabaseManager;
 use Carbon\CarbonImmutable;
@@ -23,7 +24,7 @@ use Throwable;
  */
 final class ScheduleGenerator
 {
-    public function __construct(private readonly ScheduleSettings $settings) {}
+    public function __construct(private readonly ScheduleSettings $settings, private readonly SchedulingService $scheduling) {}
 
     /** Creates the missing visits inside the window and returns how many were created. */
     public function generate(HcVisitTemplate $template, ?CarbonInterface $today = null): int
@@ -52,11 +53,12 @@ final class ScheduleGenerator
             }
 
             [$start, $end] = $this->slot($template, $day, $timezone);
-            HcVisit::query()->create([
+            $visit = HcVisit::query()->create([
                 'tenant_id' => $template->tenant_id, 'client_id' => $template->client_id, 'visit_type_id' => $template->visit_type_id,
                 'template_id' => $template->id, 'original_local_date' => $date, 'starts_at' => $start, 'ends_at' => $end,
                 'status' => HcVisit::OPEN, 'care_plan_id' => $planId,
             ]);
+            $this->assignDefault($template, $visit);
             $created++;
         }
 
@@ -118,6 +120,21 @@ final class ScheduleGenerator
         }
 
         return $created;
+    }
+
+    /** The template's usual caregiver is assigned only when nothing blocks or even warns about it; otherwise the visit stays open. */
+    private function assignDefault(HcVisitTemplate $template, HcVisit $visit): void
+    {
+        $employee = $template->default_employee_id === null ? null : Employee::query()->where('tenant_id', $template->tenant_id)->find($template->default_employee_id);
+        if (! $employee instanceof Employee) {
+            return;
+        }
+
+        try {
+            $this->scheduling->assign($visit, $employee, null);
+        } catch (DomainException) {
+            return;
+        }
     }
 
     private function localToday(string $timezone, ?CarbonInterface $today): CarbonImmutable
