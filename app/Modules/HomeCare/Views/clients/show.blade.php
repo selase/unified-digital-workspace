@@ -59,13 +59,14 @@
         <ul class="mb-4 grid gap-2 text-sm">
             @forelse($contacts as $contact)
                 <li class="flex items-center justify-between gap-3 rounded-lg bg-muted/30 p-2">
-                    <span>{{ $contact->name }}@if($contact->relationship) ({{ $contact->relationship }})@endif · {{ $contact->phone ?: $contact->email }}@if($contact->is_emergency) <span class="ml-1 rounded bg-red-50 px-1.5 text-xs text-red-700">Emergency</span>@endif @if($contact->may_receive_updates)<span class="ml-1 rounded bg-green-50 px-1.5 text-xs text-green-700">Receives updates</span>@endif</span>
+                    <span>{{ $contact->name }}@if($contact->relationship) ({{ $contact->relationship }})@endif · {{ $contact->phone ?: $contact->email }}@if($contact->is_emergency) <span class="ml-1 rounded bg-red-50 px-1.5 text-xs text-red-700">Emergency</span>@endif @if($contact->may_receive_updates)<span class="ml-1 rounded bg-green-50 px-1.5 text-xs text-green-700">Receives updates</span>@if($portal['problems'][$contact->id] ?? null)<span class="ml-1 rounded bg-amber-50 px-1.5 text-xs text-amber-700">Family portal off: {{ $portal['problems'][$contact->id] }}</span>@else<span class="ml-1 rounded bg-green-50 px-1.5 text-xs text-green-700">Family portal on</span>@endif @endif</span>
                     @if($can['manage'])<form method="POST" action="{{ route('home-care.clients.contacts.destroy', [$client->uuid, $contact->uuid]) }}">@csrf @method('DELETE')<button class="kt-btn kt-btn-xs kt-btn-outline" type="submit">Remove</button></form>@endif
                 </li>
             @empty
                 <li class="text-muted-foreground">No contacts yet. Add at least one emergency contact.</li>
             @endforelse
         </ul>
+        <p class="mb-3 text-xs text-muted-foreground">Family members marked "may receive updates" with an email address can see visit times and outcomes once the client's consent is recorded. They sign in with an emailed link at <span class="font-mono">{{ $portal['url'] }}</span>. Removing a contact or withdrawing consent stops their access at once.</p>
         @if($can['manage'])
             <form method="POST" action="{{ route('home-care.clients.contacts.store', $client->uuid) }}" class="grid gap-3 text-sm sm:grid-cols-4">
                 @csrf

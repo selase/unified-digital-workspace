@@ -13,6 +13,7 @@ use App\Modules\HomeCare\Console\WatchVisits;
 use App\Modules\HomeCare\Services\VisitPayInput;
 use App\Modules\HomeCare\Services\VisitService;
 use App\Modules\HrmsCore\Models\Employees\Employee;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 use Throwable;
 
@@ -36,6 +37,7 @@ final class HomeCareServiceProvider extends ModuleServiceProvider
     protected function bootModule(): void
     {
         $this->loadMigrationsFrom(__DIR__.'/../Database/Migrations');
+        Route::middleware('web')->group(__DIR__.'/../Routes/public.php');
 
         Employee::updated(function (Employee $employee): void {
             if (! $employee->wasChanged('is_active') || $employee->is_active) {

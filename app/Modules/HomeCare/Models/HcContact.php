@@ -7,6 +7,7 @@ namespace App\Modules\HomeCare\Models;
 use App\Traits\BelongsToTenant;
 use App\Traits\HasUuid;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * A family member, emergency contact or doctor for a client.
@@ -28,6 +29,12 @@ final class HcContact extends Model
     protected $table = 'hc_contacts';
 
     protected $fillable = ['tenant_id', 'client_id', 'name', 'relationship', 'phone', 'email', 'is_emergency', 'may_receive_updates'];
+
+    /** @return BelongsTo<HcClient, $this> */
+    public function client(): BelongsTo
+    {
+        return $this->belongsTo(HcClient::class, 'client_id');
+    }
 
     /** @return array<string, string> */
     protected function casts(): array

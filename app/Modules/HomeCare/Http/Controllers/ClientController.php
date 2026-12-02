@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\HomeCare\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Models\Tenant;
 use App\Models\TenantModule;
 use App\Modules\Beneficiaries\Services\BeneficiaryService;
 use App\Modules\Finance\Models\FinContact;
@@ -21,6 +22,7 @@ use App\Modules\HomeCare\Models\HcVisit;
 use App\Modules\HomeCare\Models\HcVisitTemplate;
 use App\Modules\HomeCare\Models\HcVisitType;
 use App\Modules\HomeCare\Services\ClientService;
+use App\Modules\HomeCare\Services\FamilyPortal;
 use App\Modules\HomeCare\Services\ScheduleSettings;
 use App\Modules\HomeCare\Support\ResolvesHomeCareTenant;
 use App\Modules\HrmsCore\Models\Employees\Employee;
@@ -77,6 +79,7 @@ final class ClientController extends Controller
             'assessments' => $clinical ? $model->assessments()->with('assessor:id,first_name,last_name')->orderByDesc('version')->get() : collect(),
             'plans' => $clinical ? $model->plans()->with('tasks')->orderByDesc('version')->get() : collect(),
             'employees' => $clinical ? Employee::query()->where('tenant_id', $tenantId)->where('is_active', true)->orderBy('first_name')->get(['id', 'tenant_id', 'first_name', 'last_name']) : collect(),
+            'portal' => $this->portalStatus($tenantId, $model),
             'schedule' => $request->user()?->can('homecare.schedule.view') ? $this->scheduleData($request, $tenantId, $model) : null,
             'billing' => $request->user()?->can('homecare.billing') && TenantModule::query()->where('tenant_id', $tenantId)->where('module_slug', 'finance')->where('is_enabled', true)->exists() ? [
                 'contacts' => FinContact::query()->where('tenant_id', $tenantId)->where('is_active', true)->orderBy('name')->get(['id', 'name']),
@@ -133,6 +136,18 @@ final class ClientController extends Controller
         }
 
         return back()->with('success', 'Contact removed.');
+    }
+
+    /** @return array{url: string, problems: array<int, string|null>} */
+    private function portalStatus(string $tenantId, HcClient $client): array
+    {
+        $family = app(FamilyPortal::class);
+        $slug = (string) Tenant::query()->whereKey($tenantId)->value('slug');
+
+        return [
+            'url' => route('home-care.family.login', ['tenant' => $slug]),
+            'problems' => $client->contacts()->get()->mapWithKeys(fn (HcContact $contact): array => [$contact->id => $contact->may_receive_updates ? $family->problem($contact) : null])->all(),
+        ];
     }
 
     /** @return array<string, mixed> */
