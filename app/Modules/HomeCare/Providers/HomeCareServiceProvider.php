@@ -7,6 +7,10 @@ namespace App\Modules\HomeCare\Providers;
 use App\Modules\Concerns\ModuleServiceProvider;
 use App\Modules\HomeCare\Console\AlertDueReviews;
 use App\Modules\HomeCare\Console\GenerateVisits;
+use App\Modules\HomeCare\Services\VisitService;
+use App\Modules\HrmsCore\Models\Employees\Employee;
+use Illuminate\Support\Facades\Schema;
+use Throwable;
 
 final class HomeCareServiceProvider extends ModuleServiceProvider
 {
@@ -23,6 +27,20 @@ final class HomeCareServiceProvider extends ModuleServiceProvider
     protected function bootModule(): void
     {
         $this->loadMigrationsFrom(__DIR__.'/../Database/Migrations');
+
+        Employee::updated(function (Employee $employee): void {
+            if (! $employee->wasChanged('is_active') || $employee->is_active) {
+                return;
+            }
+
+            try {
+                if (Schema::hasTable('hc_visits')) {
+                    app(VisitService::class)->reopenFutureFor($employee);
+                }
+            } catch (Throwable $error) {
+                report($error);
+            }
+        });
     }
 
     protected function registerCommands(): void

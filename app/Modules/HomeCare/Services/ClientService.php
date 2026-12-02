@@ -52,6 +52,9 @@ final class ClientService
         }
         $client->update(['status' => $status]);
         $this->beneficiaries->log($client->tenant_id, $actor, 'status_changed', $client->beneficiary, $status);
+        if (in_array($status, ['paused', 'ended'], true)) {
+            app(VisitService::class)->pauseClient($client);
+        }
 
         return $client;
     }

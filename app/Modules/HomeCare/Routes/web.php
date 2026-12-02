@@ -6,6 +6,7 @@ use App\Modules\HomeCare\Http\Controllers\AssessmentController;
 use App\Modules\HomeCare\Http\Controllers\CarePlanController;
 use App\Modules\HomeCare\Http\Controllers\ClientController;
 use App\Modules\HomeCare\Http\Controllers\ScheduleSetupController;
+use App\Modules\HomeCare\Http\Controllers\VisitController;
 use App\Modules\HomeCare\Http\Controllers\VisitTemplateController;
 use Illuminate\Support\Facades\Route;
 
@@ -34,3 +35,10 @@ Route::delete('/schedule/setup/{kind}/{uuid}', [ScheduleSetupController::class, 
 Route::post('/clients/{client}/templates', [VisitTemplateController::class, 'store'])->name('clients.templates.store');
 Route::put('/templates/{template}', [VisitTemplateController::class, 'update'])->name('templates.update');
 Route::delete('/templates/{template}', [VisitTemplateController::class, 'destroy'])->name('templates.destroy');
+
+Route::post('/clients/{client}/visits', [VisitController::class, 'store'])->name('visits.store');
+Route::post('/visits/{visit}/reschedule', [VisitController::class, 'reschedule'])->name('visits.reschedule');
+Route::post('/visits/{visit}/cancel', [VisitController::class, 'cancel'])->name('visits.cancel');
+Route::post('/visits/{visit}/reopen', [VisitController::class, 'reopen'])->name('visits.reopen');
+Route::post('/visits/{visit}/assign', [VisitController::class, 'assign'])->name('visits.assign');
+Route::post('/visits/{visit}/unassign', [VisitController::class, 'unassign'])->name('visits.unassign');
