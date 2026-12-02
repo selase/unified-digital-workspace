@@ -86,6 +86,9 @@ final class PrebuiltAssets
             if ($path === '' || $path === 'auth.json') {
                 return false;
             }
+            if (preg_match('#^public/healthz-[A-Za-z0-9]+\.php$#', $path) === 1) {
+                return false;
+            }
             foreach (['public/build', 'storage', 'bootstrap/cache'] as $excluded) {
                 if ($path === $excluded || str_starts_with($path, $excluded.'/')) {
                     return false;

@@ -299,6 +299,17 @@ it('accepts only the two untracked Cloud build files added after certification',
     expect(($this->assets)()->getExitCode())->toBe(0);
 });
 
+it('accepts the untracked health-check file Cloud adds to public, and nothing else there', function (): void {
+    expect(($this->assets)('--write')->getExitCode())->toBe(0);
+    file_put_contents($this->assetRoot.'/public/healthz-TGFyYXZlbCBDbG91ZCAK.php', 'cloud health check');
+    expect(($this->assets)()->getExitCode())->toBe(0);
+
+    file_put_contents($this->assetRoot.'/public/other.php', 'not exempt');
+    $process = ($this->assets)();
+
+    expect($process->getExitCode())->toBe(1)->and($process->getErrorOutput())->toContain('source added (1): ["public/other.php"]');
+});
+
 it('still protects Cloud file names tracked in either HEAD or the current index', function (string $path, bool $headOnly, string $mutation): void {
     if (! is_dir(dirname($this->assetRoot.'/'.$path))) {
         mkdir(dirname($this->assetRoot.'/'.$path), 0777, true);
