@@ -8,6 +8,8 @@ use App\Modules\Concerns\ModuleServiceProvider;
 use App\Modules\HomeCare\Console\AlertDueReviews;
 use App\Modules\HomeCare\Console\GenerateVisits;
 use App\Modules\HomeCare\Console\GrantSchedulePermissions;
+use App\Modules\HomeCare\Console\PurgeLocations;
+use App\Modules\HomeCare\Console\WatchVisits;
 use App\Modules\HomeCare\Services\VisitService;
 use App\Modules\HrmsCore\Models\Employees\Employee;
 use Illuminate\Support\Facades\Schema;
@@ -46,6 +48,6 @@ final class HomeCareServiceProvider extends ModuleServiceProvider
 
     protected function registerCommands(): void
     {
-        $this->commands([AlertDueReviews::class, GenerateVisits::class, GrantSchedulePermissions::class]);
+        $this->commands([AlertDueReviews::class, GenerateVisits::class, GrantSchedulePermissions::class, WatchVisits::class, PurgeLocations::class]);
     }
 }
