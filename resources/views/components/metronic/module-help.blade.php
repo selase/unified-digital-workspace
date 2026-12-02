@@ -26,6 +26,8 @@
         'store.index',
         'reports.index',
         'workflow-automation.index',
+        'payroll.index',
+        'home-care.index',
     ];
 @endphp
 

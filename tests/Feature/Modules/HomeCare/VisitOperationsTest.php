@@ -51,6 +51,18 @@ describe('Visit operations', function (): void {
         expect($moved->edited_by_hand)->toBeTrue()->and($moved->status)->toBe(HcVisit::ASSIGNED)->and($moved->starts_at->diffInMinutes($moved->ends_at))->toBe(90.0);
     });
 
+    test('moving a visit through the screen changes its time and reports a clash', function (): void {
+        [$user, $tenant, $client, $monday] = operationsFixture();
+        $employee = readyCaregiver($tenant);
+        $visit = app(App\Modules\HomeCare\Services\SchedulingService::class)->assign(visitOn($tenant, $client, $monday, '09:00'), $employee, null);
+        visitOn($tenant, activeHomeCareClient($tenant, 'Kofi Mensah'), $monday, '13:00', 60, ['status' => HcVisit::ASSIGNED, 'employee_id' => $employee->id]);
+
+        $this->actingAs($user)->post(route('home-care.visits.reschedule', $visit->uuid), ['date' => $monday->toDateString(), 'time' => '13:30', 'minutes' => 60])->assertSessionHas('error');
+        $this->actingAs($user)->post(route('home-care.visits.reschedule', $visit->uuid), ['date' => $monday->toDateString(), 'time' => '11:00', 'minutes' => 60])->assertSessionHas('success');
+
+        expect($visit->refresh()->starts_at->timezone('America/New_York')->format('H:i'))->toBe('11:00');
+    });
+
     test('cancelling needs a listed reason, and a cancelled visit can be reopened', function (): void {
         [$user, $tenant, $client, $monday] = operationsFixture();
         $employee = readyCaregiver($tenant);

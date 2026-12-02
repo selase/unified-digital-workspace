@@ -149,4 +149,24 @@ describe('Recurring visits on the client page', function (): void {
         $this->actingAs($user)->delete(route('home-care.templates.destroy', $foreign->uuid))->assertNotFound();
         expect($foreign->refresh()->is_active)->toBeTrue()->and($tenant->id)->not->toBe($other->id);
     });
+
+    test('editing a recurring visit rebuilds its open visits and ending it cancels the rest', function (): void {
+        [$user, $tenant] = createHomeCareContext();
+        scheduleSetup($tenant);
+        $client = activeHomeCareClient($tenant);
+        $template = templateFor($tenant, $client, ['weekdays' => [1], 'starts_on' => schedulingMonday()->toDateString()]);
+        app(ScheduleGenerator::class)->generate($template, schedulingMonday());
+        $before = HcVisit::query()->where('template_id', $template->id)->count();
+
+        $this->actingAs($user)->put(route('home-care.templates.update', $template->uuid), [
+            'visit_type_uuid' => $template->type->uuid, 'weekdays' => [1], 'starts_at' => '15:00', 'duration_minutes' => 45, 'interval_weeks' => 1, 'starts_on' => $template->starts_on->toDateString(),
+        ])->assertSessionHas('success');
+
+        $visits = HcVisit::query()->where('template_id', $template->id)->get();
+        expect($visits->count())->toBeGreaterThan(0)->and($before)->toBeGreaterThan(0)
+            ->and($visits->every(fn (HcVisit $visit): bool => (int) $visit->starts_at->diffInMinutes($visit->ends_at) === 45))->toBeTrue();
+
+        $this->actingAs($user)->delete(route('home-care.templates.destroy', $template->uuid))->assertSessionHas('success');
+        expect($template->refresh()->is_active)->toBeFalse()->and(HcVisit::query()->where('template_id', $template->id)->where('status', HcVisit::OPEN)->where('starts_at', '>', now()->addDay())->count())->toBe(0);
+    });
 });

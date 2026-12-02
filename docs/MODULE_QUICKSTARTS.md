@@ -316,6 +316,29 @@ _Source: `app/Modules/Governance/Routes/web.php`; `Services/GovernanceService.ph
 
 _Source: `app/Modules/Beneficiaries/Routes/web.php`; `Services/BeneficiaryService.php`; beneficiaries views._
 
+## 26. Payroll: pay groups, runs and payslips (paid add-on)
+
+1. Open Payroll, then Setup. Create a pay group for each way you pay people (monthly salary, hourly, per visit), the pay items (earnings, deductions, employer contributions) and each employee's pay profile with bank or mobile-money details.
+2. Start a run for a pay period. Calculate it, check the register and the warnings (missing rates, unapproved timesheets), then send it for review.
+3. A different person approves the run. Once locked it is never edited: a correction is made in a separate adjustment run.
+4. Download the payment file for your bank, post the journal to Finance, and mark the run paid. Employees open My payslips to see their own payslip.
+
+**Limits:** statutory tax and pension rates are not built in. You set them yourself as percentage or fixed pay items until a country rule pack is added. There is no payslip email or PDF yet. Run a month in parallel with your current process before relying on it.
+
+_Source: `app/Modules/Payroll/Routes/web.php`; `Services/PayrollRunService.php`; payroll views._
+
+## 27. Home Care: clients, care plans and the schedule (paid add-on)
+
+1. Open Home Care, then Clients, and add each client with their address, directions and care needs. Each client is also a Beneficiaries record, so record their consent there before sharing their details. Door and gate codes are stored encrypted and need the sensitive permission.
+2. Add contacts, then start an assessment and a care plan. Finalised assessments are kept, and a change is a new version. A plan needs tasks, a start date and a review date to be approved, and you are alerted before reviews fall due.
+3. Open Schedule setup. Choose your timezone, add visit types and skills, add employees as caregivers, and give each their weekly availability and any date exceptions.
+4. On a client's page add a recurring visit (days, time, length) and, if you wish, a usual caregiver. Visits are created for the coming weeks automatically each night. Add one-off visits there too.
+5. Open Schedule to see the week by caregiver or by client, and Open visits for anything starting soon with nobody assigned. Open a visit to see who can go and why: an expired required credential, approved leave, a clash or a client's "do not send" list blocks a caregiver; availability, overtime and preferences only warn, and you can assign anyway with a written reason.
+
+**Limits:** coordinators assign visits; caregivers cannot yet see or accept them, and there is no check-in, billing or family view yet. Travel time is not calculated.
+
+_Source: `app/Modules/HomeCare/Routes/web.php`; `Services/SchedulingService.php`; home care views._
+
 ## When something does not work
 
 - **403 / forbidden:** confirm you are signed in to the correct organisation. Ask an administrator to check the action permission, role assignment, employee/account link and department, ownership or participant restrictions. Report the module and action that failed. A hidden approval button may reflect permissions or lifecycle state.
