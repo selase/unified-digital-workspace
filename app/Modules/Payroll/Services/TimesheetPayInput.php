@@ -7,10 +7,9 @@ namespace App\Modules\Payroll\Services;
 use App\Modules\HrmsCore\Models\Attendance\Timesheet;
 use App\Modules\HrmsCore\Models\Attendance\TimesheetEntry;
 use App\Modules\HrmsCore\Models\Employees\Employee;
-use App\Modules\Payroll\Models\PayItem;
 use App\Modules\Payroll\Models\PayProfile;
 use App\Modules\Payroll\Models\PayrollRun;
-use App\Modules\Payroll\Support\LineItem;
+use App\Modules\Payroll\Support\HourlyPay;
 use App\Modules\Payroll\Support\PayInput;
 use App\Modules\Payroll\Support\PayInputProvider;
 
@@ -45,36 +44,16 @@ final class TimesheetPayInput implements PayInputProvider
             return new PayInput([], [...$warnings, 'No hourly rate is set for this employee.']);
         }
 
-        $threshold = $group->overtime_after_minutes;
         $regular = 0;
         $overtime = 0;
         foreach ($entries as $weekEntries) {
-            $worked = 0;
-            foreach ($weekEntries as $entry) {
-                $before = $worked;
-                $worked += $entry->minutes;
-                if ($entry->work_date->lt($run->period_start->copy()->startOfDay()) || $entry->work_date->gt($run->period_end->copy()->endOfDay())) {
-                    continue;
-                }
-                $over = $threshold === null ? 0 : max(0, $worked - max($before, $threshold));
-                $overtime += $over;
-                $regular += $entry->minutes - $over;
-            }
+            [$weekRegular, $weekOvertime] = HourlyPay::split($weekEntries, $run->period_start, $run->period_end, $group->overtime_after_minutes);
+            $regular += $weekRegular;
+            $overtime += $weekOvertime;
         }
 
-        $items = [];
-        if ($regular > 0) {
-            $items[] = new LineItem('HRS', 'Regular hours ('.$this->hours($regular).')', PayItem::EARNING, 'time', intdiv($regular * $profile->hourly_rate + 30, 60), taxable: true, pensionable: true);
-        }
-        if ($overtime > 0) {
-            $items[] = new LineItem('OT', 'Overtime ('.$this->hours($overtime).')', PayItem::EARNING, 'time', intdiv($overtime * $profile->hourly_rate * $group->overtime_rate + 300_000, 600_000), taxable: true, pensionable: false);
-        }
+        $items = HourlyPay::items($regular, $overtime, $profile, $group, 'time');
 
         return new PayInput($items, $warnings);
-    }
-
-    private function hours(int $minutes): string
-    {
-        return mb_rtrim(mb_rtrim(number_format($minutes / 60, 2), '0'), '.').' h';
     }
 }

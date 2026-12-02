@@ -10,6 +10,7 @@ use App\Modules\HomeCare\Console\GenerateVisits;
 use App\Modules\HomeCare\Console\GrantSchedulePermissions;
 use App\Modules\HomeCare\Console\PurgeLocations;
 use App\Modules\HomeCare\Console\WatchVisits;
+use App\Modules\HomeCare\Services\VisitPayInput;
 use App\Modules\HomeCare\Services\VisitService;
 use App\Modules\HrmsCore\Models\Employees\Employee;
 use Illuminate\Support\Facades\Schema;
@@ -25,6 +26,11 @@ final class HomeCareServiceProvider extends ModuleServiceProvider
     public function getModuleName(): string
     {
         return 'HomeCare';
+    }
+
+    protected function registerBindings(): void
+    {
+        $this->app->tag([VisitPayInput::class], 'payroll.pay-inputs');
     }
 
     protected function bootModule(): void

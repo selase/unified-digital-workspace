@@ -22,7 +22,7 @@ final class SaveGroupRequest extends FormRequest
             'name' => ['required', 'string', 'max:120'],
             'currency' => ['required', 'string', 'size:3'],
             'rule_pack' => ['required', Rule::in(app(RulePackRegistry::class)->keys())],
-            'basis' => ['required', Rule::in(['salaried', 'hourly'])],
+            'basis' => ['required', Rule::in(['salaried', 'hourly', 'visit_hours'])],
             'overtime_hours' => ['nullable', 'numeric', 'min:1', 'max:168'],
             'overtime_percent' => ['nullable', 'numeric', 'min:100', 'max:500'],
             'separate_approver' => ['sometimes', 'boolean'],

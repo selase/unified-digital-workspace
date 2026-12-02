@@ -33,13 +33,13 @@
                             <label class="grid gap-1 text-xs sm:col-span-2">Name<input name="name" value="{{ $group->name }}" class="kt-input" required></label>
                             <label class="grid gap-1 text-xs">Currency<input name="currency" value="{{ $group->currency }}" maxlength="3" class="kt-input" required></label>
                             <label class="grid gap-1 text-xs">Rule pack<select name="rule_pack" class="kt-input">@foreach($packs as $key => $label)<option value="{{ $key }}" @selected($group->rule_pack === $key)>{{ $label }}</option>@endforeach</select></label>
-                            <label class="grid gap-1 text-xs">Paid by<select name="basis" class="kt-input"><option value="salaried" @selected($group->basis === 'salaried')>Salary</option><option value="hourly" @selected($group->basis === 'hourly')>Approved timesheet hours</option></select></label>
+                            <label class="grid gap-1 text-xs">Paid by<select name="basis" class="kt-input"><option value="salaried" @selected($group->basis === 'salaried')>Salary</option><option value="hourly" @selected($group->basis === 'hourly')>Approved timesheet hours</option><option value="visit_hours" @selected($group->basis === 'visit_hours')>Approved Home Care visit hours</option></select></label>
                             <label class="grid gap-1 text-xs">Overtime after (h/week)<input name="overtime_hours" type="number" step="0.5" min="1" max="168" value="{{ $group->overtime_after_minutes ? $group->overtime_after_minutes / 60 : '' }}" class="kt-input"></label>
                             <label class="grid gap-1 text-xs">Overtime pays (%)<input name="overtime_percent" type="number" step="1" min="100" max="500" value="{{ $group->overtime_rate / 100 }}" class="kt-input"></label>
                             <div class="grid gap-1 text-xs"><label><input type="checkbox" name="separate_approver" value="1" @checked($group->separate_approver)> Separate approver</label><label><input type="checkbox" name="is_active" value="1" @checked($group->is_active)> Active</label></div>
                             <button class="kt-btn kt-btn-outline kt-btn-sm" type="submit">Save</button>
                         </form>
-                        <div class="mt-1 text-xs text-muted-foreground">{{ $group->profiles_count }} employee(s){{ $group->basis === 'hourly' ? ' · hourly rates are set per employee below' : '' }}</div>
+                        <div class="mt-1 text-xs text-muted-foreground">{{ $group->profiles_count }} employee(s){{ in_array($group->basis, ['hourly', 'visit_hours'], true) ? ' · hourly rates are set per employee below' : '' }}</div>
                     @else
                         {{ $group->name }} · {{ $group->currency }} · {{ $packs[$group->rule_pack] ?? $group->rule_pack }} · {{ $group->profiles_count }} employee(s)
                     @endif
@@ -54,7 +54,7 @@
                 <label class="grid gap-1 text-xs sm:col-span-2">New pay group<input name="name" required class="kt-input" placeholder="e.g. Monthly staff"></label>
                 <label class="grid gap-1 text-xs">Currency<input name="currency" value="GHS" maxlength="3" required class="kt-input"></label>
                 <label class="grid gap-1 text-xs">Rule pack<select name="rule_pack" class="kt-input">@foreach($packs as $key => $label)<option value="{{ $key }}">{{ $label }}</option>@endforeach</select></label>
-                <label class="grid gap-1 text-xs">Paid by<select name="basis" class="kt-input"><option value="salaried">Salary</option><option value="hourly">Approved timesheet hours</option></select></label>
+                <label class="grid gap-1 text-xs">Paid by<select name="basis" class="kt-input"><option value="salaried">Salary</option><option value="hourly">Approved timesheet hours</option><option value="visit_hours">Approved Home Care visit hours</option></select></label>
                 <label class="grid gap-1 text-xs">Overtime after (h/week)<input name="overtime_hours" type="number" step="0.5" min="1" max="168" class="kt-input" placeholder="None"></label>
                 <label class="grid gap-1 text-xs">Overtime pays (%)<input name="overtime_percent" type="number" step="1" min="100" max="500" value="150" class="kt-input"></label>
                 <div class="grid gap-1"><label class="text-xs"><input type="checkbox" name="separate_approver" value="1" checked> Separate approver</label><button class="kt-btn kt-btn-primary kt-btn-sm" type="submit">Add</button></div>
