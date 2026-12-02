@@ -45,10 +45,10 @@ final class HourlyPay
     {
         $items = [];
         if ($regularMinutes > 0) {
-            $items[] = new LineItem('HRS', 'Regular hours ('.self::hours($regularMinutes).')', PayItem::EARNING, $source, intdiv($regularMinutes * $profile->hourly_rate + 30, 60), taxable: true, pensionable: true);
+            $items[] = new LineItem('HRS', 'Regular hours ('.self::hours($regularMinutes).')', PayItem::EARNING, $source, intdiv($regularMinutes * $profile->hourly_rate + 30, 60), taxable: true, pensionable: true, minutes: $regularMinutes);
         }
         if ($overtimeMinutes > 0) {
-            $items[] = new LineItem('OT', 'Overtime ('.self::hours($overtimeMinutes).')', PayItem::EARNING, $source, intdiv($overtimeMinutes * $profile->hourly_rate * $group->overtime_rate + 300_000, 600_000), taxable: true, pensionable: false);
+            $items[] = new LineItem('OT', 'Overtime ('.self::hours($overtimeMinutes).')', PayItem::EARNING, $source, intdiv($overtimeMinutes * $profile->hourly_rate * $group->overtime_rate + 300_000, 600_000), taxable: true, pensionable: false, minutes: $overtimeMinutes);
         }
 
         return $items;

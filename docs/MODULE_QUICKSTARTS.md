@@ -321,7 +321,9 @@ _Source: `app/Modules/Beneficiaries/Routes/web.php`; `Services/BeneficiaryServic
 1. Open Payroll, then Setup. Create a pay group for each way you pay people (monthly salary, hourly, per visit), the pay items (earnings, deductions, employer contributions) and each employee's pay profile with bank or mobile-money details.
 2. Start a run for a pay period. Calculate it, check the register and the warnings (missing rates, unapproved timesheets), then send it for review.
 3. A different person approves the run. Once locked it is never edited: a correction is made in a separate adjustment run.
-4. Download the payment file for your bank, post the journal to Finance, and mark the run paid. Employees open My payslips to see their own payslip.
+4. Download the payment file for your bank, post the journal to Finance, and mark the run paid. Employees open My payslips to see their own payslip and can download it as a PDF.
+5. When a run is marked paid, each employee with an email address is emailed that their payslip is ready (a sign-in link, no amounts). Turn this off in Setup, "Payslip emails", or use "Send payslip emails" on a paid run to send any that are still waiting.
+6. If an outside payroll provider calculates tax for you, choose the "Export only" rule pack and use "Download for an outside payroll provider": one row per person with regular and overtime hours, each earning, and gross pay.
 
 **Limits:** statutory tax and pension rates are not built in. You set them yourself as percentage or fixed pay items until a country rule pack is added. There is no payslip email or PDF yet. Run a month in parallel with your current process before relying on it.
 

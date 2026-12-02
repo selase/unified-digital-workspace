@@ -23,7 +23,7 @@ final class RunLineItem extends Model
 
     protected $table = 'payroll_run_line_items';
 
-    protected $fillable = ['line_id', 'code', 'name', 'kind', 'source', 'amount', 'is_taxable', 'is_pensionable'];
+    protected $fillable = ['line_id', 'code', 'name', 'kind', 'source', 'amount', 'is_taxable', 'is_pensionable', 'minutes'];
 
     /** @return array<string, string> */
     protected function casts(): array

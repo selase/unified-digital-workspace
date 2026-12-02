@@ -84,7 +84,7 @@ final class PayrollRunService
                 foreach ($result['items'] as $item) {
                     RunLineItem::query()->create([
                         'line_id' => $line->id, 'code' => $item->code, 'name' => $item->name, 'kind' => $item->kind, 'source' => $item->source,
-                        'amount' => $item->amount, 'is_taxable' => $item->taxable, 'is_pensionable' => $item->pensionable,
+                        'amount' => $item->amount, 'is_taxable' => $item->taxable, 'is_pensionable' => $item->pensionable, 'minutes' => $item->minutes,
                     ]);
                 }
                 foreach ($totals as $key => $value) {
@@ -170,6 +170,7 @@ final class PayrollRunService
         $this->assertStatus($run, PayrollRun::LOCKED, 'mark as paid');
 
         $run = $this->advance($run, ['status' => PayrollRun::PAID, 'paid_at' => now()], $actor, 'paid');
+        $this->announcePayslips($run);
 
         return $run->journal_id === null ? $run : $this->postWhenReady($run, $actor, fn (PayrollRun $row): PayrollRun => $this->ledger->postPayment($row, $actor), 'payment posted');
     }
@@ -179,6 +180,16 @@ final class PayrollRunService
         $this->assertEditable($run);
 
         return $this->advance($run, ['status' => PayrollRun::CANCELLED], $actor, 'cancelled');
+    }
+
+    /** Emails the payslips as paid. A mail problem is reported but never stops a run from being marked paid. */
+    private function announcePayslips(PayrollRun $run): void
+    {
+        try {
+            app(PayslipNotifier::class)->notifyRun($run);
+        } catch (Throwable $error) {
+            report($error);
+        }
     }
 
     /**

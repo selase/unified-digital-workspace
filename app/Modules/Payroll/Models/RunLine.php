@@ -32,7 +32,7 @@ final class RunLine extends Model
 
     protected $table = 'payroll_run_lines';
 
-    protected $fillable = ['tenant_id', 'run_id', 'employee_id', 'employee_name', 'employee_staff_id', 'gross', 'deductions', 'net', 'employer', 'warning'];
+    protected $fillable = ['tenant_id', 'run_id', 'employee_id', 'employee_name', 'employee_staff_id', 'gross', 'deductions', 'net', 'employer', 'warning', 'payslip_emailed_at'];
 
     /** @return BelongsTo<PayrollRun, $this> */
     public function run(): BelongsTo
@@ -49,6 +49,6 @@ final class RunLine extends Model
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['gross' => 'integer', 'deductions' => 'integer', 'net' => 'integer', 'employer' => 'integer'];
+        return ['gross' => 'integer', 'deductions' => 'integer', 'net' => 'integer', 'employer' => 'integer', 'payslip_emailed_at' => 'datetime'];
     }
 }

@@ -15,5 +15,6 @@ final readonly class LineItem
         public int $amount,
         public bool $taxable = false,
         public bool $pensionable = false,
+        public ?int $minutes = null,
     ) {}
 }

@@ -41,6 +41,8 @@
     <div class="flex flex-wrap items-center gap-2 text-sm">
         @if($lines->isNotEmpty())<a class="kt-btn kt-btn-xs kt-btn-outline" href="{{ route('payroll.runs.export.register', $run->uuid) }}">Download pay register (CSV)</a>@endif
         @if($can['approve'] && in_array($run->status, ['approved', 'locked', 'paid'], true))<a class="kt-btn kt-btn-xs kt-btn-outline" href="{{ route('payroll.runs.export.payments', $run->uuid) }}">Download payment file (CSV)</a>@endif
+        @if($can['approve'] && in_array($run->status, ['approved', 'locked', 'paid'], true))<a class="kt-btn kt-btn-xs kt-btn-outline" href="{{ route('payroll.runs.export.provider', $run->uuid) }}">Download for an outside payroll provider (CSV)</a>@endif
+        @if($can['approve'] && $run->status === 'paid')<form method="POST" action="{{ route('payroll.runs.payslip-emails', $run->uuid) }}" class="inline">@csrf<button class="kt-btn kt-btn-xs kt-btn-outline" type="submit">Send payslip emails{{ $pendingEmails > 0 ? ' ('.$pendingEmails.' waiting)' : '' }}</button></form>@endif
         @if($ledgerOn)
             <span class="text-xs text-muted-foreground">Ledger: {{ $run->journal_id ? 'pay posted' : 'pay not posted' }}@if($run->status === 'paid') · {{ $run->payment_journal_id ? 'payment posted' : 'payment not posted' }}@endif</span>
             @if($can['approve'] && $ledgerReady && in_array($run->status, ['locked', 'paid'], true) && ($run->journal_id === null || ($run->status === 'paid' && $run->payment_journal_id === null)))

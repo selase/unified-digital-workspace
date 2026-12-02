@@ -144,6 +144,16 @@
     </div></div>
 
     <div class="kt-card"><div class="kt-card-content">
+        <h2 class="mb-1 text-sm font-semibold">Payslip emails</h2>
+        <p class="mb-3 text-xs text-muted-foreground">When a run is marked as paid, each employee with an email address is told their payslip is ready. The email has a sign-in link and shows no amounts.</p>
+        <form method="POST" action="{{ route('payroll.setup.payslip-emails') }}" class="flex flex-wrap items-center gap-3 text-sm">
+            @csrf
+            <input type="hidden" name="email_payslips" value="0"><label class="flex items-center gap-2"><input type="checkbox" name="email_payslips" value="1" @checked($emailPayslips) @disabled(! $canManage)> Email employees when their payslip is ready</label>
+            @if($canManage)<button class="kt-btn kt-btn-outline kt-btn-sm" type="submit">Save</button>@endif
+        </form>
+    </div></div>
+
+    <div class="kt-card"><div class="kt-card-content">
         <h2 class="mb-1 text-sm font-semibold">Ledger accounts</h2>
         <p class="mb-3 text-xs text-muted-foreground">Where payroll posts in Finance. A locked run posts gross pay, net pay owed, deductions and employer contributions; a paid run posts the payment from the bank.</p>
         @if(! $ledgerOn)

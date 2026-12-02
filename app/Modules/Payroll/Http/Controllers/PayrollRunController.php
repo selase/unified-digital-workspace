@@ -14,6 +14,7 @@ use App\Modules\Payroll\Models\PayrollRun;
 use App\Modules\Payroll\Services\PaymentFile;
 use App\Modules\Payroll\Services\PayrollLedger;
 use App\Modules\Payroll\Services\PayrollRunService;
+use App\Modules\Payroll\Services\PayslipNotifier;
 use App\Modules\Payroll\Support\Money;
 use App\Modules\Payroll\Support\ResolvesPayrollTenant;
 use Carbon\Carbon;
@@ -65,6 +66,7 @@ final class PayrollRunController extends Controller
             'ledgerOn' => $ledger->isAvailable($tenantId),
             'ledgerReady' => $ledger->isAvailable($tenantId) && $ledger->settings($tenantId)->isComplete(),
             'unpayable' => in_array($model->status, [PayrollRun::APPROVED, PayrollRun::LOCKED, PayrollRun::PAID], true) ? $files->payments($model)['missing'] : [],
+            'pendingEmails' => $model->status === PayrollRun::PAID ? $model->lines()->whereNull('payslip_emailed_at')->count() : 0,
             'original' => $model->adjusts_run_id ? PayrollRun::query()->find($model->adjusts_run_id) : null,
             'can' => [
                 'run' => (bool) $request->user()?->can('payroll.run'),
@@ -91,6 +93,23 @@ final class PayrollRunController extends Controller
     public function pay(Request $request, string $run, PayrollRunService $service): RedirectResponse
     {
         return $this->transition($request, $run, 'payroll.approve', fn (PayrollRun $model) => $service->markPaid($model, $this->actorId($request)), 'Marked as paid.');
+    }
+
+    /** Sends the "payslip is ready" email to anyone who has not had it yet. */
+    public function emailPayslips(Request $request, string $run, PayslipNotifier $notifier): RedirectResponse
+    {
+        $tenantId = $this->allow($request, 'payroll.approve');
+        $model = $this->runFor($tenantId, $run);
+        if ($model->status !== PayrollRun::PAID) {
+            return back()->with('error', 'Payslip emails go out once a run is marked as paid.');
+        }
+        if (! $notifier->enabled($tenantId)) {
+            return back()->with('error', 'Payslip emails are switched off in Payroll setup.');
+        }
+
+        $sent = $notifier->notifyRun($model);
+
+        return back()->with('success', $sent === 0 ? 'Nobody is waiting for a payslip email. Everyone with an email address has had one.' : $sent.' payslip email(s) sent.');
     }
 
     public function cancel(Request $request, string $run, PayrollRunService $service): RedirectResponse

@@ -33,7 +33,7 @@ final class PayrollSettings extends Model
 
     protected $table = 'payroll_settings';
 
-    protected $fillable = ['tenant_id', 'expense_account_id', 'net_pay_account_id', 'deductions_account_id', 'employer_expense_account_id', 'employer_payable_account_id', 'bank_account_id'];
+    protected $fillable = ['tenant_id', 'expense_account_id', 'net_pay_account_id', 'deductions_account_id', 'employer_expense_account_id', 'employer_payable_account_id', 'bank_account_id', 'email_payslips'];
 
     public function isComplete(): bool
     {
@@ -44,5 +44,11 @@ final class PayrollSettings extends Model
         }
 
         return true;
+    }
+
+    /** @return array<string, string> */
+    protected function casts(): array
+    {
+        return ['email_payslips' => 'boolean'];
     }
 }

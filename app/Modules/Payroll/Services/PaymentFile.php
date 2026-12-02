@@ -68,6 +68,36 @@ final class PaymentFile
         return $rows;
     }
 
+    /**
+     * What an outside payroll provider needs: who, which period, hours worked and each earning, with gross pay. Tax and
+     * deductions are left to the provider. Earnings become a column each, named by their pay item.
+     *
+     * @return array{header: list<string>, rows: list<list<string>>}
+     */
+    public function provider(PayrollRun $run): array
+    {
+        $run->loadMissing('group');
+        $lines = RunLine::query()->where('run_id', $run->id)->with('items')->orderBy('employee_name')->get();
+        $earnings = $lines->flatMap(fn (RunLine $line) => $line->items->where('kind', 'earning'))->unique('code')->sortBy('code')->mapWithKeys(fn ($item): array => [$item->code => $item->code])->all();
+        $names = $lines->flatMap(fn (RunLine $line) => $line->items->where('kind', 'earning'))->unique('code')->pluck('name', 'code');
+        $label = fn (string $code): string => preg_replace('/\s*\(.*\)$/', '', (string) $names[$code]).' ('.$code.')';
+
+        $header = ['Staff ID', 'Employee', 'Pay group', 'Period start', 'Period end', 'Pay date', 'Regular hours', 'Overtime hours', ...array_map($label, array_keys($earnings)), 'Gross pay', 'Currency'];
+        $rows = [];
+        foreach ($lines as $line) {
+            $earned = $line->items->where('kind', 'earning');
+            $hours = fn (string $code): string => number_format((int) $earned->where('code', $code)->sum('minutes') / 60, 2, '.', '');
+            $rows[] = [
+                (string) $line->employee_staff_id, $line->employee_name, $run->group->name, $run->period_start->toDateString(), $run->period_end->toDateString(), $run->pay_date->toDateString(),
+                $hours('HRS'), $hours('OT'),
+                ...array_map(fn (string $code): string => number_format((int) $earned->where('code', $code)->sum('amount') / 100, 2, '.', ''), array_keys($earnings)),
+                number_format($line->gross / 100, 2, '.', ''), $run->currency,
+            ];
+        }
+
+        return ['header' => $header, 'rows' => $rows];
+    }
+
     /** @return list<string> */
     public function registerHeader(): array
     {

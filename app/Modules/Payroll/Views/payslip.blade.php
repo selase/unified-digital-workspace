@@ -12,7 +12,7 @@
 <div class="mx-auto flex max-w-3xl flex-col gap-6">
     <div class="flex items-center justify-between gap-4 print:hidden">
         <a href="{{ url()->previous() }}" class="text-xs text-muted-foreground">← Back</a>
-        <button type="button" onclick="window.print()" class="kt-btn kt-btn-sm kt-btn-outline">Print or save as PDF</button>
+        <div class="flex gap-2"><a class="kt-btn kt-btn-sm kt-btn-outline" href="{{ route('payroll.payslips.pdf', [$run->uuid, $line->uuid]) }}">Download PDF</a><button type="button" onclick="window.print()" class="kt-btn kt-btn-sm kt-btn-outline">Print</button></div>
     </div>
     <div class="kt-card">
         <div class="kt-card-content grid gap-4">

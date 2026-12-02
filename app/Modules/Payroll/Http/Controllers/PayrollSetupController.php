@@ -41,6 +41,7 @@ final class PayrollSetupController extends Controller
             'paidCount' => PayProfile::query()->where('tenant_id', $tenantId)->where('is_payable', true)->count(),
             'ledgerOn' => $ledger->isAvailable($tenantId),
             'ledgerSettings' => $ledger->settings($tenantId),
+            'emailPayslips' => app(\App\Modules\Payroll\Services\PayslipNotifier::class)->enabled($tenantId),
             'accounts' => $ledger->isAvailable($tenantId) ? FinAccount::query()->where('tenant_id', $tenantId)->orderBy('code')->get()->groupBy('type') : collect(),
             'canManage' => (bool) $request->user()?->can('payroll.manage'),
         ]);
@@ -101,6 +102,14 @@ final class PayrollSetupController extends Controller
         $model->update($this->itemPayload($request));
 
         return back()->with('success', 'Pay item updated. It applies from the next calculation; approved runs are not changed.');
+    }
+
+    public function savePayslipEmails(Request $request): RedirectResponse
+    {
+        $tenantId = $this->allow($request, 'payroll.manage');
+        PayrollSettings::query()->updateOrCreate(['tenant_id' => $tenantId], ['email_payslips' => $request->boolean('email_payslips')]);
+
+        return back()->with('success', $request->boolean('email_payslips') ? 'Payslip emails are on.' : 'Payslip emails are off.');
     }
 
     public function saveLedger(SaveLedgerRequest $request, PayrollLedger $ledger): RedirectResponse
