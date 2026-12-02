@@ -63,6 +63,21 @@ final class ScheduleGenerator
         return $created;
     }
 
+    /** Creates the visits for all of a client's active templates, for example the moment the client becomes active. */
+    public function generateForClient(HcClient $client, ?CarbonInterface $today = null): int
+    {
+        $created = 0;
+        foreach (HcVisitTemplate::query()->where('client_id', $client->id)->where('is_active', true)->get() as $template) {
+            try {
+                $created += $this->generate($template, $today);
+            } catch (DomainException) {
+                return $created;
+            }
+        }
+
+        return $created;
+    }
+
     /** Rebuilds the untouched future visits after a template change, leaving assigned and hand-edited visits for the coordinator. */
     public function regenerate(HcVisitTemplate $template, ?CarbonInterface $today = null): void
     {

@@ -35,7 +35,9 @@
                 <div class="rounded-lg bg-muted/30 p-3 text-sm">
                     <div class="flex items-center justify-between gap-3">
                         <strong>{{ $name($row['employee']) }}@if($check->preferred) <span class="text-green-700">· preferred</span>@endif</strong>
-                        @if($check->eligible())
+                        @if($visit->employee_id === $row['employee']->id)
+                            <span class="text-xs text-muted-foreground">Currently assigned</span>
+                        @elseif($check->eligible())
                             <form method="POST" action="{{ route('home-care.visits.assign', $visit->uuid) }}" class="flex flex-wrap items-center gap-2">
                                 @csrf <input type="hidden" name="employee_id" value="{{ $row['employee']->id }}">
                                 @if($check->warnings !== [])<label class="flex items-center gap-1 text-xs"><input type="checkbox" name="override" value="1" required> Assign anyway</label><input name="override_reason" class="kt-input" placeholder="Reason" required>@endif

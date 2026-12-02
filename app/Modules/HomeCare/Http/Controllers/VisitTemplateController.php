@@ -35,7 +35,7 @@ final class VisitTemplateController extends Controller
         $template = HcVisitTemplate::query()->create([...$this->payload($request, $tenantId, $setup), 'tenant_id' => $tenantId, 'client_id' => $model->id]);
         $created = $generator->generate($template);
 
-        return back()->with('success', 'Recurring visit saved. '.$created.' visit(s) scheduled.');
+        return back()->with('success', 'Recurring visit saved. '.$created.' visit(s) scheduled.'.($model->status === 'active' ? '' : ' Visits are created once the client is active.'));
     }
 
     public function update(SaveTemplateRequest $request, string $template, ScheduleGenerator $generator, ScheduleSetup $setup): RedirectResponse

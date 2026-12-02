@@ -25,10 +25,10 @@
         <div class="rounded-lg bg-muted/30 p-4 text-sm">Choose your timezone in <a class="underline" href="{{ route('home-care.schedule.setup') }}">Schedule setup</a> before scheduling. Visit times are read in it.</div>
     @else
         <form method="GET" class="flex flex-wrap items-end gap-2 text-sm">
-            <input type="date" name="week" value="{{ $week->toDateString() }}" class="kt-input">
-            <select name="mode" class="kt-input"><option value="caregivers" @selected($mode === 'caregivers')>By caregiver</option><option value="clients" @selected($mode === 'clients')>By client</option></select>
-            <select name="area" class="kt-input"><option value="">All areas</option>@foreach($areas as $name)<option value="{{ $name }}" @selected($area === $name)>{{ $name }}</option>@endforeach</select>
-            <select name="type" class="kt-input"><option value="">All visit types</option>@foreach($types as $kind)<option value="{{ $kind->uuid }}" @selected($type === $kind->uuid)>{{ $kind->name }}</option>@endforeach</select>
+            <input type="date" name="week" value="{{ $week->toDateString() }}" class="kt-input w-auto">
+            <select name="mode" class="kt-input w-auto"><option value="caregivers" @selected($mode === 'caregivers')>By caregiver</option><option value="clients" @selected($mode === 'clients')>By client</option></select>
+            <select name="area" class="kt-input w-auto"><option value="">All areas</option>@foreach($areas as $name)<option value="{{ $name }}" @selected($area === $name)>{{ $name }}</option>@endforeach</select>
+            <select name="type" class="kt-input w-auto"><option value="">All visit types</option>@foreach($types as $kind)<option value="{{ $kind->uuid }}" @selected($type === $kind->uuid)>{{ $kind->name }}</option>@endforeach</select>
             <button class="kt-btn kt-btn-outline kt-btn-sm" type="submit">Show</button>
             <a class="kt-btn kt-btn-outline kt-btn-sm" href="{{ route('home-care.schedule.board', ['week' => $week->subWeek()->toDateString(), 'mode' => $mode, 'area' => $area, 'type' => $type]) }}">← Previous</a>
             <a class="kt-btn kt-btn-outline kt-btn-sm" href="{{ route('home-care.schedule.board', ['mode' => $mode, 'area' => $area, 'type' => $type]) }}">This week</a>

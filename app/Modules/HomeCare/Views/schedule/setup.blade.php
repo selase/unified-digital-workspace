@@ -86,7 +86,7 @@
                     @forelse($availability[$id] ?? [] as $slot)<form method="POST" action="{{ route('home-care.schedule.setup.destroy', ['availability', $slot->uuid]) }}" class="rounded-lg bg-background px-2 py-1">@csrf @method('DELETE') {{ $days[$slot->weekday] }} {{ substr($slot->starts_at, 0, 5) }}–{{ substr($slot->ends_at, 0, 5) }} @if($canManage)<button class="text-red-700" type="submit">×</button>@endif</form>@empty<span class="text-muted-foreground">No weekly availability set. Every time is treated as outside availability.</span>@endforelse
                 </div>
                 @if($canManage)
-                <form method="POST" action="{{ route('home-care.schedule.setup.save') }}" class="flex flex-wrap items-center gap-2">@csrf <input type="hidden" name="form" value="availability"><input type="hidden" name="employee_id" value="{{ $id }}">
+                <form method="POST" action="{{ route('home-care.schedule.setup.save') }}" class="grid gap-2 md:grid-cols-4">@csrf <input type="hidden" name="form" value="availability"><input type="hidden" name="employee_id" value="{{ $id }}">
                     <select name="weekday" class="kt-input">@foreach($days as $number => $label)<option value="{{ $number }}">{{ $label }}</option>@endforeach</select>
                     <input name="starts_at" type="time" class="kt-input" required><input name="ends_at" type="time" class="kt-input" required>
                     <button class="kt-btn kt-btn-xs kt-btn-outline" type="submit">Add weekly window</button>
@@ -96,7 +96,7 @@
                     @foreach($exceptions[$id] ?? [] as $exception)<form method="POST" action="{{ route('home-care.schedule.setup.destroy', ['exception', $exception->uuid]) }}" class="rounded-lg bg-background px-2 py-1">@csrf @method('DELETE') {{ $exception->on_date->format('d M') }} {{ $exception->is_available ? 'available '.substr((string) $exception->starts_at, 0, 5).'–'.substr((string) $exception->ends_at, 0, 5) : 'unavailable' }} @if($canManage)<button class="text-red-700" type="submit">×</button>@endif</form>@endforeach
                 </div>
                 @if($canManage)
-                <form method="POST" action="{{ route('home-care.schedule.setup.save') }}" class="flex flex-wrap items-center gap-2">@csrf <input type="hidden" name="form" value="exception"><input type="hidden" name="employee_id" value="{{ $id }}">
+                <form method="POST" action="{{ route('home-care.schedule.setup.save') }}" class="grid gap-2 md:grid-cols-6">@csrf <input type="hidden" name="form" value="exception"><input type="hidden" name="employee_id" value="{{ $id }}">
                     <input name="on_date" type="date" class="kt-input" required>
                     <select name="is_available" class="kt-input"><option value="0">Unavailable all day</option><option value="1">Available only between</option></select>
                     <input name="starts_at" type="time" class="kt-input"><input name="ends_at" type="time" class="kt-input"><input name="reason" class="kt-input" placeholder="Reason (optional)">

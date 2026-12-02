@@ -55,6 +55,9 @@ final class ClientService
         if (in_array($status, ['paused', 'ended'], true)) {
             app(VisitService::class)->pauseClient($client);
         }
+        if ($status === 'active') {
+            app(ScheduleGenerator::class)->generateForClient($client->refresh());
+        }
 
         return $client;
     }

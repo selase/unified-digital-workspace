@@ -169,4 +169,16 @@ describe('Recurring visits on the client page', function (): void {
         $this->actingAs($user)->delete(route('home-care.templates.destroy', $template->uuid))->assertSessionHas('success');
         expect($template->refresh()->is_active)->toBeFalse()->and(HcVisit::query()->where('template_id', $template->id)->where('status', HcVisit::OPEN)->where('starts_at', '>', now()->addDay())->count())->toBe(0);
     });
+
+    test('making a client active creates their visits straight away', function (): void {
+        [$user, $tenant] = createHomeCareContext();
+        scheduleSetup($tenant);
+        $client = homeCareClient($tenant);
+        $template = templateFor($tenant, $client, ['weekdays' => [1], 'starts_on' => schedulingMonday()->toDateString()]);
+        expect(HcVisit::query()->count())->toBe(0);
+
+        $this->actingAs($user)->post(route('home-care.clients.status', $client->uuid), ['status' => 'active'])->assertSessionHas('success');
+
+        expect(HcVisit::query()->where('template_id', $template->id)->count())->toBeGreaterThan(0);
+    });
 });
