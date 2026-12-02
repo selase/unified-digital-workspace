@@ -12,7 +12,7 @@
     <div class="rounded-lg p-3 text-sm" :class="online ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'" x-text="online ? 'Online' : 'Offline: what you record is saved on this phone and sent when you are back online'"></div>
     <div class="rounded-lg bg-red-50 p-3 text-sm text-red-700" x-show="message" x-text="message" x-cloak></div>
 
-    <div class="rounded-lg bg-muted/30 p-3 text-sm flex items-center justify-between gap-3" x-show="queue.length" x-cloak>
+    <div class="rounded-lg bg-muted/30 p-3 text-sm flex items-center justify-between gap-3" x-show.important="queue.length" x-cloak>
         <span><span x-text="queue.length"></span> waiting to send</span>
         <button type="button" class="kt-btn kt-btn-sm kt-btn-outline" @click="sync()" :disabled="syncing || !online">Send now</button>
     </div>
@@ -35,7 +35,7 @@
             <p class="rounded-lg bg-muted/30 p-3 text-sm text-muted-foreground" x-show="!visits.length" x-cloak>No visits for you in the next week.</p>
         </div>
 
-        <div class="kt-card" x-show="current" x-cloak><div class="kt-card-content flex flex-col gap-3 text-sm">
+        <div class="kt-card" x-show.important="current" x-cloak><div class="kt-card-content flex flex-col gap-3 text-sm">
             <template x-if="current">
                 <div class="flex flex-col gap-3">
                     <div><h2 class="font-semibold" x-text="current.client + ' · ' + current.type"></h2><div class="text-muted-foreground" x-text="current.date_label + ', ' + current.time_label + (current.area ? ' · ' + current.area : '')"></div></div>
@@ -48,11 +48,11 @@
                         <div class="text-xs text-muted-foreground">Door and access details show while you are online, from two hours before the visit. <a class="underline" :href="visitUrl(current.uuid)">Open them now</a></div>
                     @endif
 
-                    <div class="flex flex-wrap gap-2" x-show="current.state === 'upcoming' || current.state === 'due'">
+                    <div class="flex flex-wrap gap-2" x-show.important="current.state === 'upcoming' || current.state === 'due'">
                         <button type="button" class="kt-btn kt-btn-primary" @click="checkIn(current)">Check in</button>
                         <button type="button" class="kt-btn kt-btn-outline" @click="showUnable = !showUnable">Unable to complete</button>
                     </div>
-                    <div class="flex flex-col gap-2" x-show="showUnable" x-cloak>
+                    <div class="flex flex-col gap-2" x-show.important="showUnable" x-cloak>
                         <select class="kt-input" x-model="unable.reason"><option value="">Why?</option><template x-for="(label, key) in reasons" :key="key"><option :value="key" x-text="label"></option></template></select>
                         <button type="button" class="kt-btn kt-btn-outline" :disabled="!unable.reason" @click="notDelivered(current)">Send to the office</button>
                     </div>
@@ -76,7 +76,7 @@
 
                     <div class="flex flex-col gap-2">
                         <button type="button" class="kt-btn kt-btn-outline" @click="showIncident = !showIncident">Report an incident</button>
-                        <div class="flex flex-col gap-2" x-show="showIncident" x-cloak>
+                        <div class="flex flex-col gap-2" x-show.important="showIncident" x-cloak>
                             <select class="kt-input" x-model="incident.kind"><option value="">What happened?</option><template x-for="(label, key) in incidentKinds" :key="key"><option :value="key" x-text="label"></option></template></select>
                             <textarea rows="2" class="kt-input" placeholder="Describe what happened" x-model="incident.note"></textarea>
                             <button type="button" class="kt-btn kt-btn-primary" :disabled="!incident.kind || !incident.note.trim()" @click="reportIncident(current)">Send to the office now</button>
