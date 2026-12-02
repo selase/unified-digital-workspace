@@ -5,18 +5,14 @@ declare(strict_types=1);
 namespace App\Modules\HomeCare\Services;
 
 use App\Models\Tenant;
-use App\Models\TenantModule;
 use App\Modules\HomeCare\Models\HcCarePlan;
 use App\Modules\HomeCare\Models\HcClient;
 use App\Modules\HomeCare\Models\HcVisit;
 use App\Modules\HomeCare\Models\HcVisitTemplate;
 use App\Modules\HrmsCore\Models\Employees\Employee;
-use App\Services\Tenancy\TenantContext;
-use App\Services\Tenancy\TenantDatabaseManager;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use DomainException;
-use Throwable;
 
 /**
  * Turns repeating templates into real visits for the next few weeks. Generation is idempotent: a template never gets two
@@ -24,7 +20,7 @@ use Throwable;
  */
 final class ScheduleGenerator
 {
-    public function __construct(private readonly ScheduleSettings $settings, private readonly SchedulingService $scheduling) {}
+    public function __construct(private readonly ScheduleSettings $settings, private readonly SchedulingService $scheduling, private readonly HomeCareTenants $tenants) {}
 
     /** Creates the missing visits inside the window and returns how many were created. */
     public function generate(HcVisitTemplate $template, ?CarbonInterface $today = null): int
@@ -96,28 +92,14 @@ final class ScheduleGenerator
     public function runAll(?CarbonInterface $today = null): int
     {
         $created = 0;
-        $tenantIds = TenantModule::query()->where('module_slug', 'home-care')->where('is_enabled', true)->pluck('tenant_id');
 
-        foreach (Tenant::query()->whereIn('id', $tenantIds)->get() as $tenant) {
-            try {
-                app(TenantContext::class)->setTenant($tenant);
-                setPermissionsTeamId($tenant->id);
-                $tenant->requiresDedicatedDb() ? app(TenantDatabaseManager::class)->configure($tenant) : app(TenantDatabaseManager::class)->configureShared();
-                $this->settings->timezoneOrFail($tenant->id);
-            } catch (DomainException) {
-                continue;
-            } catch (Throwable $error) {
-                report($error);
-
-                continue;
-            }
-
+        $this->tenants->each(function (Tenant $tenant) use (&$created, $today): void {
             $templates = HcVisitTemplate::query()->where('tenant_id', $tenant->id)->where('is_active', true)
                 ->whereIn('client_id', HcClient::query()->where('tenant_id', $tenant->id)->where('status', 'active')->select('id'))->get();
             foreach ($templates as $template) {
                 $created += $this->generate($template, $today);
             }
-        }
+        });
 
         return $created;
     }
