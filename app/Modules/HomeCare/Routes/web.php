@@ -6,6 +6,7 @@ use App\Modules\HomeCare\Http\Controllers\AssessmentController;
 use App\Modules\HomeCare\Http\Controllers\CarePlanController;
 use App\Modules\HomeCare\Http\Controllers\ClientController;
 use App\Modules\HomeCare\Http\Controllers\ScheduleSetupController;
+use App\Modules\HomeCare\Http\Controllers\VisitTemplateController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [ClientController::class, 'index'])->name('index');
@@ -29,3 +30,7 @@ Route::post('/plans/{plan}/approve', [CarePlanController::class, 'approve'])->na
 Route::get('/schedule/setup', [ScheduleSetupController::class, 'index'])->name('schedule.setup');
 Route::post('/schedule/setup', [ScheduleSetupController::class, 'save'])->name('schedule.setup.save');
 Route::delete('/schedule/setup/{kind}/{uuid}', [ScheduleSetupController::class, 'destroy'])->name('schedule.setup.destroy');
+
+Route::post('/clients/{client}/templates', [VisitTemplateController::class, 'store'])->name('clients.templates.store');
+Route::put('/templates/{template}', [VisitTemplateController::class, 'update'])->name('templates.update');
+Route::delete('/templates/{template}', [VisitTemplateController::class, 'destroy'])->name('templates.destroy');

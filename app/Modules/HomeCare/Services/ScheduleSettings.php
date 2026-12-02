@@ -24,7 +24,7 @@ final class ScheduleSettings
 
         $country = mb_strtoupper(mb_trim((string) Tenant::query()->whereKey($tenantId)->value('country')));
 
-        return HcSetting::query()->create(['tenant_id' => $tenantId, 'timezone' => self::SINGLE_ZONE_COUNTRIES[$country] ?? null]);
+        return HcSetting::query()->create(['tenant_id' => $tenantId, 'timezone' => self::SINGLE_ZONE_COUNTRIES[$country] ?? null])->refresh();
     }
 
     /** @throws DomainException when the organisation has not chosen a timezone yet. */

@@ -6,6 +6,7 @@ namespace App\Modules\HomeCare\Providers;
 
 use App\Modules\Concerns\ModuleServiceProvider;
 use App\Modules\HomeCare\Console\AlertDueReviews;
+use App\Modules\HomeCare\Console\GenerateVisits;
 
 final class HomeCareServiceProvider extends ModuleServiceProvider
 {
@@ -26,6 +27,6 @@ final class HomeCareServiceProvider extends ModuleServiceProvider
 
     protected function registerCommands(): void
     {
-        $this->commands([AlertDueReviews::class]);
+        $this->commands([AlertDueReviews::class, GenerateVisits::class]);
     }
 }

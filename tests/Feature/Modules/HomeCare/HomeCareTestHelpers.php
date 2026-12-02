@@ -9,6 +9,7 @@ use App\Modules\HomeCare\Models\HcAssessment;
 use App\Modules\HomeCare\Models\HcClient;
 use App\Modules\HomeCare\Services\AssessmentService;
 use App\Modules\HomeCare\Services\ClientService;
+use App\Modules\HrmsCore\Models\Employees\Employee;
 use App\Services\ModuleManager;
 use App\Services\Tenancy\TenantContext;
 use App\Services\Tenancy\TenantDatabaseManager;
@@ -58,4 +59,38 @@ function finalAssessment(HcClient $client, string $reviewOn = '2027-05-01'): HcA
     $service->save($assessment, ['personal_care' => ['level' => 'some_help', 'notes' => 'Needs help in the shower']], 'Needs morning support.', Carbon::parse($reviewOn));
 
     return $service->finalise($assessment->refresh(), null);
+}
+
+function scheduleSetup(Tenant $tenant, string $timezone = 'America/New_York'): void
+{
+    app(App\Modules\HomeCare\Services\ScheduleSettings::class)->for($tenant->id)->update(['timezone' => $timezone]);
+}
+
+function visitTypeFor(Tenant $tenant, string $name = 'Personal care', array $overrides = []): App\Modules\HomeCare\Models\HcVisitType
+{
+    return App\Modules\HomeCare\Models\HcVisitType::query()->create(['tenant_id' => $tenant->id, 'name' => $name, 'default_minutes' => 60, ...$overrides])->refresh();
+}
+
+function activeHomeCareClient(Tenant $tenant, string $name = 'Esi Boateng'): HcClient
+{
+    $client = homeCareClient($tenant, $name);
+    $client->update(['status' => 'active']);
+
+    return $client;
+}
+
+function templateFor(Tenant $tenant, HcClient $client, array $overrides = []): App\Modules\HomeCare\Models\HcVisitTemplate
+{
+    return App\Modules\HomeCare\Models\HcVisitTemplate::query()->create([
+        'tenant_id' => $tenant->id, 'client_id' => $client->id, 'visit_type_id' => visitTypeFor($tenant)->id, 'weekdays' => [1, 3, 5],
+        'starts_at' => '09:00:00', 'duration_minutes' => 90, 'starts_on' => '2026-12-01', 'interval_weeks' => 1, 'is_active' => true, ...$overrides,
+    ])->refresh();
+}
+
+function caregiverFor(Tenant $tenant, array $overrides = []): Employee
+{
+    $employee = Employee::factory()->forTenant($tenant->id)->create(['is_active' => true, ...$overrides]);
+    App\Modules\HomeCare\Models\HcCaregiver::query()->create(['tenant_id' => $tenant->id, 'employee_id' => $employee->id, 'is_active' => true]);
+
+    return $employee;
 }
