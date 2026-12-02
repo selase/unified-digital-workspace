@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Modules\Payroll\Http\Controllers\PayrollExportController;
 use App\Modules\Payroll\Http\Controllers\PayrollRunController;
 use App\Modules\Payroll\Http\Controllers\PayrollSetupController;
+use App\Modules\Payroll\Http\Controllers\PayrollStatutoryController;
 use App\Modules\Payroll\Http\Controllers\PayslipController;
 use Illuminate\Support\Facades\Route;
 
@@ -38,3 +39,11 @@ Route::put('/setup/items/{item}', [PayrollSetupController::class, 'updateItem'])
 Route::post('/setup/ledger', [PayrollSetupController::class, 'saveLedger'])->name('setup.ledger.save');
 Route::post('/setup/payslip-emails', [PayrollSetupController::class, 'savePayslipEmails'])->name('setup.payslip-emails');
 Route::post('/setup/profiles', [PayrollSetupController::class, 'saveProfile'])->name('setup.profiles.save');
+
+Route::post('/setup/tax-tables', [PayrollStatutoryController::class, 'storeTable'])->name('setup.tax-tables.store');
+Route::post('/setup/tax-tables/{table}/toggle', [PayrollStatutoryController::class, 'toggleTable'])->name('setup.tax-tables.toggle');
+Route::delete('/setup/tax-tables/{table}', [PayrollStatutoryController::class, 'destroyTable'])->name('setup.tax-tables.destroy');
+Route::post('/setup/contributions', [PayrollStatutoryController::class, 'storeRule'])->name('setup.contributions.store');
+Route::post('/setup/contributions/{rule}/toggle', [PayrollStatutoryController::class, 'toggleRule'])->name('setup.contributions.toggle');
+Route::delete('/setup/contributions/{rule}', [PayrollStatutoryController::class, 'destroyRule'])->name('setup.contributions.destroy');
+Route::post('/setup/ghana-preset', [PayrollStatutoryController::class, 'ghanaPreset'])->name('setup.ghana-preset');

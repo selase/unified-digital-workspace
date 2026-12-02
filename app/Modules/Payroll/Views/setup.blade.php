@@ -143,6 +143,8 @@
         @endif
     </div></div>
 
+    @include('payroll::partials-statutory')
+
     <div class="kt-card"><div class="kt-card-content">
         <h2 class="mb-1 text-sm font-semibold">About the rule packs</h2>
         <ul class="grid gap-2 text-xs text-muted-foreground">@foreach($packs as $key => $label)<li><strong class="text-foreground">{{ $label }}.</strong> {{ $packDescriptions[$key] ?? '' }}</li>@endforeach</ul>

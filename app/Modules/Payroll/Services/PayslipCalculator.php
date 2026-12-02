@@ -86,7 +86,7 @@ final class PayslipCalculator
                 $items[] = new LineItem('ADJ', $adjustment->name, PayItem::DEDUCTION, 'adjustment', $adjustment->amount);
             }
             if ($run->kind === PayrollRun::REGULAR) {
-                array_push($items, ...$pack->lines(new PackContext($basic, $gross, $taxable, $pensionable, $run->period_start, $run->period_end, $run->currency)));
+                array_push($items, ...$pack->lines(new PackContext($basic, $gross, $taxable, $pensionable, $run->period_start, $run->period_end, $run->currency, $run->tenant_id)));
             }
         }
 

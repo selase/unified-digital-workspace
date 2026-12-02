@@ -17,5 +17,6 @@ final readonly class PackContext
         public CarbonInterface $periodStart,
         public CarbonInterface $periodEnd,
         public string $currency,
+        public ?string $tenantId = null,
     ) {}
 }

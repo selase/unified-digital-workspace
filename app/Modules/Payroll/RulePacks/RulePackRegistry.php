@@ -14,7 +14,7 @@ final class RulePackRegistry
 
     public function __construct()
     {
-        foreach ([new ManualRulePack, new ExportOnlyRulePack, new GhanaRulePack] as $pack) {
+        foreach ([new ManualRulePack, new ExportOnlyRulePack, new GhanaRulePack, new CustomRulePack] as $pack) {
             $this->register($pack);
         }
     }

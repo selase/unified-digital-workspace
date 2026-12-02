@@ -327,7 +327,11 @@ _Source: `app/Modules/Beneficiaries/Routes/web.php`; `Services/BeneficiaryServic
 
 **Ghana:** choose the "Ghana (PAYE and SSNIT)" rule pack on a pay group to have PAYE and SSNIT calculated for resident employees from the Ghana Revenue Authority table effective 1 September 2026. It works one calendar month at a time and refuses months before September 2026. It does not apply the overtime or bonus concessions, non-resident or casual rates, or the SSNIT minimum, so those are taxed as ordinary pay. The rates were taken from the GRA's website on 2 December 2026, and the employer 13% and the Tier 1 and Tier 2 split from payroll guides, so have your accountant confirm them before you rely on the figures.
 
-**Limits:** outside Ghana, statutory tax and pension rates are not built in. You set them yourself as percentage or fixed pay items until a country rule pack is added. There is no payslip email or PDF yet. Run a month in parallel with your current process before relying on it.
+**Any other country:** choose the "Custom tax and contribution tables" rule pack and enter your own rules in Setup, "Tax and contribution tables": an income tax table (bands of pay and a rate each, measured over a month, two weeks or a week, with a start date) and contribution rules (employee or employer, a rate of basic, gross, taxable or pensionable pay, an optional ceiling, and whether the employee's share is taken before tax). Each entry applies to pay periods starting on or after its date, so a change in the law is a new entry and old payslips are never rewritten. If you have tax tables but none covers a pay period, the run is refused rather than left untaxed. "Start from the Ghana figures" loads Ghana's table as entries you can edit.
+
+**United States:** federal, state and local withholding, filings and year-end forms are not calculated here. Keep US pay groups on "Export only" and give the provider file to your payroll provider.
+
+**Limits:** the custom tables apply to every pay group using that pack in the organisation, so use one country's rules per organisation. Items you define yourself (percent or fixed) still work alongside any pack. There is no payslip email or PDF yet. Run a month in parallel with your current process before relying on it.
 
 _Source: `app/Modules/Payroll/Routes/web.php`; `Services/PayrollRunService.php`; payroll views._
 

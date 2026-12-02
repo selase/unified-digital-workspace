@@ -39,6 +39,8 @@ final class PayrollSetupController extends Controller
             'employees' => Employee::query()->where('tenant_id', $tenantId)->where('is_active', true)->orderBy('first_name')->get(['id', 'tenant_id', 'first_name', 'last_name', 'employee_staff_id']),
             'packs' => $packs->options(),
             'packDescriptions' => $packs->descriptions(),
+            'taxTables' => \App\Modules\Payroll\Models\PayrollTaxTable::query()->where('tenant_id', $tenantId)->with('bands')->orderByDesc('effective_from')->get(),
+            'contributionRules' => \App\Modules\Payroll\Models\PayrollContributionRule::query()->where('tenant_id', $tenantId)->orderBy('party')->orderBy('code')->orderByDesc('effective_from')->get(),
             'paidCount' => PayProfile::query()->where('tenant_id', $tenantId)->where('is_payable', true)->count(),
             'ledgerOn' => $ledger->isAvailable($tenantId),
             'ledgerSettings' => $ledger->settings($tenantId),
