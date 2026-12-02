@@ -108,4 +108,19 @@ describe('Schedule setup', function (): void {
         expect(HcSkill::query()->count())->toBe(0);
         $this->actingAs($user)->delete(route('home-care.schedule.setup.destroy', ['nonsense', $skill->uuid]))->assertNotFound();
     });
+
+    test('a visit type can be renamed, given requirements and switched off', function (): void {
+        [$user, $tenant] = createHomeCareContext();
+        $skill = HcSkill::query()->create(['tenant_id' => $tenant->id, 'name' => 'Hoist']);
+        $type = visitTypeFor($tenant, 'Care');
+
+        $this->actingAs($user)->get(route('home-care.schedule.setup'))->assertOk()->assertSee('name="type_uuid" value="'.$type->uuid.'"', false);
+        $this->actingAs($user)->post(route('home-care.schedule.setup.save'), [
+            'form' => 'type', 'type_uuid' => $type->uuid, 'name' => 'Personal care', 'default_minutes' => 45, 'required_skill_id' => $skill->id, 'is_active' => 0,
+        ])->assertSessionHas('success');
+
+        $type->refresh();
+        expect($type->name)->toBe('Personal care')->and($type->default_minutes)->toBe(45)->and($type->required_skill_id)->toBe($skill->id)->and($type->is_active)->toBeFalse();
+        expect(HcVisitType::query()->count())->toBe(1);
+    });
 });

@@ -32,7 +32,22 @@
         <h2 class="font-semibold">Visit types</h2>
         <ul class="flex flex-col gap-2 text-sm">
             @forelse($types as $type)
-                <li class="rounded-lg bg-muted/30 p-3">{{ $type->name }} · {{ $type->default_minutes }} min @unless($type->is_active)<span class="text-muted-foreground">(inactive)</span>@endunless</li>
+                <li class="rounded-lg bg-muted/30 p-3">
+                    {{ $type->name }} · {{ $type->default_minutes }} min @unless($type->is_active)<span class="text-muted-foreground">(inactive)</span>@endunless
+                    @if($canManage)
+                    <details class="mt-2">
+                        <summary class="cursor-pointer text-xs text-muted-foreground">Edit</summary>
+                        <form method="POST" action="{{ route('home-care.schedule.setup.save') }}" class="mt-2 grid gap-2 md:grid-cols-6">
+                            @csrf <input type="hidden" name="form" value="type"><input type="hidden" name="type_uuid" value="{{ $type->uuid }}">
+                            <input name="name" class="kt-input" value="{{ $type->name }}" required><input name="default_minutes" type="number" class="kt-input" value="{{ $type->default_minutes }}" required>
+                            <select name="required_skill_id" class="kt-input"><option value="">No skill required</option>@foreach($skills as $skill)<option value="{{ $skill->id }}" @selected($type->required_skill_id === $skill->id)>{{ $skill->name }}</option>@endforeach</select>
+                            <select name="required_credential_type_id" class="kt-input"><option value="">No credential required</option>@foreach($credentialTypes as $credential)<option value="{{ $credential->id }}" @selected($type->required_credential_type_id === $credential->id)>{{ $credential->name }}</option>@endforeach</select>
+                            <label class="flex items-center gap-1 text-xs"><input type="hidden" name="is_active" value="0"><input type="checkbox" name="is_active" value="1" @checked($type->is_active)> Active</label>
+                            <button class="kt-btn kt-btn-primary" type="submit">Save</button>
+                        </form>
+                    </details>
+                    @endif
+                </li>
             @empty
                 <li class="text-muted-foreground">No visit types yet.</li>
             @endforelse

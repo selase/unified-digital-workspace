@@ -21,13 +21,13 @@ final class ClientScheduleController extends Controller
         $tenantId = $this->allow($request, 'homecare.schedule.manage');
         $model = $this->clientFor($tenantId, $client);
         $data = $request->validate([
-            'preferred' => ['nullable', 'array'], 'preferred.*' => ['integer'],
-            'avoid' => ['nullable', 'array'], 'avoid.*' => ['integer'],
+            'pref' => ['nullable', 'array'], 'pref.*' => ['nullable', 'in:,preferred,avoid'],
             'preferred_caregiver_gender' => ['nullable', 'in:male,female'],
         ]);
 
-        $preferred = collect($data['preferred'] ?? [])->map(fn ($id): int => $setup->employee($tenantId, (int) $id)->id);
-        $avoid = collect($data['avoid'] ?? [])->map(fn ($id): int => $setup->employee($tenantId, (int) $id)->id)->diff($preferred);
+        $choices = collect($data['pref'] ?? [])->filter()->mapWithKeys(fn (string $kind, int|string $id): array => [$setup->employee($tenantId, (int) $id)->id => $kind]);
+        $preferred = $choices->filter(fn (string $kind): bool => $kind === HcClientPreference::PREFERRED)->keys();
+        $avoid = $choices->filter(fn (string $kind): bool => $kind === HcClientPreference::AVOID)->keys();
 
         HcClientPreference::query()->where('client_id', $model->id)->delete();
         foreach ($preferred as $employeeId) {

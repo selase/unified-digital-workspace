@@ -203,7 +203,14 @@ final class SchedulingService
             return;
         }
 
-        $windows = HcAvailability::query()->where('employee_id', $employee->id)->where('weekday', $start->dayOfWeek)->get();
+        $all = HcAvailability::query()->where('employee_id', $employee->id)->get();
+        if ($all->isEmpty()) {
+            $result->warnings[] = 'No weekly availability has been set up for this caregiver.';
+
+            return;
+        }
+
+        $windows = $all->where('weekday', $start->dayOfWeek);
         $fits = ! $crossesMidnight && $windows->contains(fn (HcAvailability $window): bool => $from >= $window->starts_at && $to <= $window->ends_at);
         if (! $fits) {
             $result->warnings[] = 'Outside their weekly availability.';

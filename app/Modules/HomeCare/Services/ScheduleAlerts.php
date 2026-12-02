@@ -38,6 +38,21 @@ final class ScheduleAlerts
         return $count;
     }
 
+    /** Tells staff that a caregiver's upcoming visits were put back in the open list. */
+    public function caregiverUnavailable(Employee $employee, int $reopened): void
+    {
+        $tenant = Tenant::query()->find($employee->tenant_id);
+        if (! $tenant instanceof Tenant || $reopened === 0) {
+            return;
+        }
+
+        $this->alerts->dispatchSafely(
+            $tenant, AlertEvent::HOMECARE_VISIT_ATTENTION, 'Caregiver no longer scheduled',
+            mb_trim($employee->first_name.' '.$employee->last_name).' can no longer be scheduled. '.$reopened.' upcoming visit(s) are open again and need a new caregiver.',
+            'hc-caregiver-stopped-'.$employee->id.'-'.now()->format('YmdHi'), route('home-care.schedule.open', [], false),
+        );
+    }
+
     private function openSoon(Tenant $tenant, CarbonInterface $now): int
     {
         $timezone = $this->settings->timezoneOrFail($tenant->id);

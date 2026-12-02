@@ -107,9 +107,9 @@ describe('Schedule screens', function (): void {
         templateFor($tenant, $client, ['weekdays' => [1], 'starts_on' => $monday->toDateString()]);
         visitOn($tenant, $client, $monday, '09:00');
 
-        $this->actingAs($user)->get(route('home-care.clients.show', $client->uuid))->assertOk()->assertSee('Recurring visits')->assertSee('Personal care')->assertSee('Upcoming visits')->assertSee('Add one-off visit');
+        $this->actingAs($user)->get(route('home-care.clients.show', $client->uuid))->assertOk()->assertSee('Recurring visits')->assertSee('Personal care')->assertSee('Upcoming visits')->assertSee('Add one-off visit')->assertSee('Save changes')->assertSee('Do not send');
 
-        $this->actingAs($user)->post(route('home-care.clients.scheduling', $client->uuid), ['preferred' => [$favourite->id], 'avoid' => [$avoided->id], 'preferred_caregiver_gender' => 'female'])->assertSessionHas('success');
+        $this->actingAs($user)->post(route('home-care.clients.scheduling', $client->uuid), ['pref' => [$favourite->id => 'preferred', $avoided->id => 'avoid'], 'preferred_caregiver_gender' => 'female'])->assertSessionHas('success');
         expect(HcClientPreference::query()->where('client_id', $client->id)->pluck('kind', 'employee_id')->all())->toBe([$favourite->id => 'preferred', $avoided->id => 'avoid'])
             ->and(HcClientScheduling::query()->where('client_id', $client->id)->value('preferred_caregiver_gender'))->toBe('female')
             ->and(HcVisitTemplate::query()->count())->toBe(1)->and(HcVisit::query()->count())->toBe(1);

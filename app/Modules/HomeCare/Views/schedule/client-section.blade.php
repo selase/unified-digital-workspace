@@ -9,9 +9,27 @@
     <div class="flex flex-col gap-2 text-sm">
         <h3 class="text-xs font-semibold uppercase text-muted-foreground">Recurring visits</h3>
         @forelse($schedule['templates'] as $template)
-            <div class="flex items-center justify-between gap-3 rounded-lg bg-muted/30 p-3">
-                <span>{{ $template->type->name }} · {{ collect($template->weekdays)->sort()->map(fn ($d) => $days[$d])->implode(', ') }} at {{ substr($template->starts_at, 0, 5) }} for {{ $template->duration_minutes }} min{{ $template->interval_weeks > 1 ? ', every '.$template->interval_weeks.' weeks' : '' }}{{ $template->defaultEmployee ? ' · usually '.$personName($template->defaultEmployee) : '' }}</span>
-                @if($schedule['canManage'])<form method="POST" action="{{ route('home-care.templates.destroy', $template->uuid) }}">@csrf @method('DELETE')<button class="kt-btn kt-btn-xs kt-btn-outline" type="submit">End</button></form>@endif
+            <div class="rounded-lg bg-muted/30 p-3">
+                <div class="flex items-center justify-between gap-3">
+                    <span>{{ $template->type->name }} · {{ collect($template->weekdays)->sort()->map(fn ($d) => $days[$d])->implode(', ') }} at {{ substr($template->starts_at, 0, 5) }} for {{ $template->duration_minutes }} min{{ $template->interval_weeks > 1 ? ', every '.$template->interval_weeks.' weeks' : '' }}{{ $template->defaultEmployee ? ' · usually '.$personName($template->defaultEmployee) : '' }}</span>
+                    @if($schedule['canManage'])<form method="POST" action="{{ route('home-care.templates.destroy', $template->uuid) }}">@csrf @method('DELETE')<button class="kt-btn kt-btn-xs kt-btn-outline" type="submit">End</button></form>@endif
+                </div>
+                @if($schedule['canManage'])
+                <details class="mt-2">
+                    <summary class="cursor-pointer text-xs text-muted-foreground">Edit</summary>
+                    <form method="POST" action="{{ route('home-care.templates.update', $template->uuid) }}" class="mt-2 grid gap-2 md:grid-cols-4">
+                        @csrf @method('PUT')
+                        <select name="visit_type_uuid" class="kt-input" required>@foreach($schedule['types'] as $type)<option value="{{ $type->uuid }}" @selected($type->id === $template->visit_type_id)>{{ $type->name }}</option>@endforeach</select>
+                        <input type="time" name="starts_at" value="{{ substr($template->starts_at, 0, 5) }}" class="kt-input" required><input type="number" name="duration_minutes" value="{{ $template->duration_minutes }}" class="kt-input" required>
+                        <input type="number" name="interval_weeks" value="{{ $template->interval_weeks }}" min="1" max="8" class="kt-input" title="Every N weeks">
+                        <div class="flex flex-wrap gap-2 md:col-span-4">@foreach($days as $number => $label)<label class="flex items-center gap-1"><input type="checkbox" name="weekdays[]" value="{{ $number }}" @checked(in_array($number, $template->weekdays, true))> {{ $label }}</label>@endforeach</div>
+                        <input type="date" name="starts_on" value="{{ $template->starts_on->toDateString() }}" class="kt-input" required><input type="date" name="ends_on" value="{{ $template->ends_on?->toDateString() }}" class="kt-input">
+                        <select name="default_employee_id" class="kt-input"><option value="">No usual caregiver</option>@foreach($schedule['caregivers'] as $caregiver)<option value="{{ $caregiver->id }}" @selected($caregiver->id === $template->default_employee_id)>{{ $personName($caregiver) }}</option>@endforeach</select>
+                        <button class="kt-btn kt-btn-primary" type="submit">Save changes</button>
+                        <p class="text-xs text-muted-foreground md:col-span-4">Open visits are rebuilt from today. Visits that are assigned or were changed by hand are kept and flagged if they no longer match.</p>
+                    </form>
+                </details>
+                @endif
             </div>
         @empty
             <p class="text-muted-foreground">No recurring visits.</p>
@@ -53,11 +71,22 @@
     <form method="POST" action="{{ route('home-care.clients.scheduling', $client->uuid) }}" class="flex flex-col gap-2 text-sm">
         @csrf
         <h3 class="text-xs font-semibold uppercase text-muted-foreground">Caregiver preferences</h3>
-        <div class="grid gap-2 md:grid-cols-3">
-            <label class="grid gap-1 text-xs">Preferred caregivers<select name="preferred[]" multiple class="kt-input">@foreach($schedule['caregivers'] as $caregiver)<option value="{{ $caregiver->id }}" @selected(in_array($caregiver->id, $schedule['preferred'], true))>{{ $personName($caregiver) }}</option>@endforeach</select></label>
-            <label class="grid gap-1 text-xs">Do not send<select name="avoid[]" multiple class="kt-input">@foreach($schedule['caregivers'] as $caregiver)<option value="{{ $caregiver->id }}" @selected(in_array($caregiver->id, $schedule['avoid'], true))>{{ $personName($caregiver) }}</option>@endforeach</select></label>
-            <label class="grid gap-1 text-xs">Preferred caregiver gender<select name="preferred_caregiver_gender" class="kt-input"><option value="">No preference</option><option value="female" @selected($schedule['gender'] === 'female')>Female</option><option value="male" @selected($schedule['gender'] === 'male')>Male</option></select></label>
+        <div class="flex flex-col gap-1">
+            @forelse($schedule['caregivers'] as $caregiver)
+                @php($current = in_array($caregiver->id, $schedule['preferred'], true) ? 'preferred' : (in_array($caregiver->id, $schedule['avoid'], true) ? 'avoid' : ''))
+                <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-muted/30 p-2">
+                    <span>{{ $personName($caregiver) }}</span>
+                    <span class="flex gap-4 text-xs">
+                        <label class="flex items-center gap-1"><input type="radio" name="pref[{{ $caregiver->id }}]" value="" @checked($current === '')> No preference</label>
+                        <label class="flex items-center gap-1"><input type="radio" name="pref[{{ $caregiver->id }}]" value="preferred" @checked($current === 'preferred')> Preferred</label>
+                        <label class="flex items-center gap-1"><input type="radio" name="pref[{{ $caregiver->id }}]" value="avoid" @checked($current === 'avoid')> Do not send</label>
+                    </span>
+                </div>
+            @empty
+                <p class="text-muted-foreground">Add caregivers in Schedule setup first.</p>
+            @endforelse
         </div>
+        <label class="grid gap-1 text-xs md:max-w-xs">Preferred caregiver gender<select name="preferred_caregiver_gender" class="kt-input"><option value="">No preference</option><option value="female" @selected($schedule['gender'] === 'female')>Female</option><option value="male" @selected($schedule['gender'] === 'male')>Male</option></select></label>
         <button class="kt-btn kt-btn-outline" type="submit">Save preferences</button>
     </form>
     @endif

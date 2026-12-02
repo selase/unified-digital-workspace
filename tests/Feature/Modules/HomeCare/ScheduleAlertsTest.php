@@ -82,4 +82,17 @@ describe('Schedule alerts', function (): void {
         expect($role->fresh()->hasPermissionTo('homecare.schedule.manage'))->toBeTrue()->and($role->fresh()->hasPermissionTo('homecare.schedule.view'))->toBeTrue();
         expect(Artisan::call('homecare:grant-schedule-permissions', ['tenant' => 'no-such-tenant']))->toBe(1);
     });
+
+    test('switching a caregiver off alerts staff that their visits are open again', function (): void {
+        [$user, $tenant, $client] = alertFixture();
+        $employee = readyCaregiver($tenant);
+        app(SchedulingService::class)->assign(visitOn($tenant, $client, schedulingMonday()), $employee, null);
+
+        app(App\Modules\HomeCare\Services\ScheduleSetup::class)->setCaregiver($tenant->id, $employee->id, false);
+
+        expect($user->notifications()->count())->toBe(1)->and(HcVisit::query()->where('status', HcVisit::OPEN)->count())->toBe(1);
+
+        app(App\Modules\HomeCare\Services\ScheduleSetup::class)->setCaregiver($tenant->id, $employee->id, false);
+        expect($user->notifications()->count())->toBe(1);
+    });
 });

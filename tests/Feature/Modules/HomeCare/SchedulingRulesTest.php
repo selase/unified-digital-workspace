@@ -129,8 +129,9 @@ describe('Warnings a coordinator can override', function (): void {
         $short = readyCaregiver($tenant);
         HcAvailabilityException::query()->create(['tenant_id' => $tenant->id, 'employee_id' => $short->id, 'on_date' => $monday->toDateString(), 'is_available' => true, 'starts_at' => '12:00', 'ends_at' => '16:00']);
 
-        expect($rules->check($visit, $none)->warnings)->toContain('Outside their weekly availability.')
+        expect($rules->check($visit, $none)->warnings)->toContain('No weekly availability has been set up for this caregiver.')
             ->and($rules->check($visit, $free)->warnings)->toBe([])
+            ->and($rules->check(visitOn($tenant, $client, $monday, '20:00'), $free)->warnings)->toContain('Outside their weekly availability.')
             ->and($rules->check($visit, $off)->warnings)->toContain('Marked unavailable on this date (Exam).')
             ->and($rules->check($visit, $short)->warnings)->toContain('Outside the hours they are available on this date.');
     });
@@ -195,7 +196,7 @@ describe('Ranking and assignment', function (): void {
         $assigned = $rules->assign($visit, $employee, (string) Illuminate\Support\Str::uuid(), true, 'Short notice cover');
 
         expect($assigned->status)->toBe(HcVisit::ASSIGNED)->and($assigned->employee_id)->toBe($employee->id)
-            ->and($assigned->override_reason)->toBe('Short notice cover')->and($assigned->override_warnings)->toContain('Outside their weekly availability.')
+            ->and($assigned->override_reason)->toBe('Short notice cover')->and($assigned->override_warnings)->toContain('No weekly availability has been set up for this caregiver.')
             ->and($assigned->overridden_at)->not->toBeNull();
     });
 

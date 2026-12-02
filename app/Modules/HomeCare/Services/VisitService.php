@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\DB;
 /** Changes to individual visits: one-offs, moves, cancellations, and what happens to visits when people or clients change. */
 final class VisitService
 {
-    public function __construct(private readonly SchedulingService $scheduling, private readonly ScheduleSettings $settings) {}
+    public function __construct(private readonly SchedulingService $scheduling, private readonly ScheduleSettings $settings, private readonly ScheduleAlerts $alerts) {}
 
     /** Builds a local wall-clock date and time in the organisation timezone. */
     public function localTime(string $tenantId, string $date, string $time): CarbonImmutable
@@ -86,9 +86,12 @@ final class VisitService
     /** Puts a caregiver's future assigned visits back in the open list, for example when they leave or stop being schedulable. */
     public function reopenFutureFor(Employee $employee): int
     {
-        return HcVisit::query()->where('tenant_id', $employee->tenant_id)->where('employee_id', $employee->id)
+        $reopened = HcVisit::query()->where('tenant_id', $employee->tenant_id)->where('employee_id', $employee->id)
             ->where('status', HcVisit::ASSIGNED)->where('starts_at', '>', now())
             ->update(['status' => HcVisit::OPEN, 'employee_id' => null, 'needs_attention' => null]);
+        $this->alerts->caregiverUnavailable($employee, $reopened);
+
+        return $reopened;
     }
 
     /** Cancels a paused client's untouched future visits and flags the ones a person has already worked on. */
