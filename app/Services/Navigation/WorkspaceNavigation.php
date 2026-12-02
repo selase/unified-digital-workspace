@@ -173,13 +173,14 @@ final class WorkspaceNavigation
             return null;
         }
 
-        $requiredPermission = $moduleConfig['permission'] ?? null;
-        if ($requiredPermission && ! $user?->can($requiredPermission)) {
+        $requiredPermissions = array_filter((array) ($moduleConfig['permission'] ?? []));
+        if ($requiredPermissions !== [] && ! collect($requiredPermissions)->contains(fn (string $permission): bool => (bool) $user?->can($permission))) {
             return null;
         }
 
         $homeLink = $this->resolveLink([
             'label' => 'Overview',
+            'permission' => $moduleConfig['home_permission'] ?? null,
             'route' => $moduleConfig['home_route'],
             'active_patterns' => ["{$slug}.*", "api.{$slug}.*"],
         ], $tenantSlug, $currentRouteName, $user);
@@ -906,19 +907,24 @@ final class WorkspaceNavigation
             'home-care' => [
                 'label' => 'Home Care',
                 'icon' => 'ki-filled ki-heart',
-                'permission' => 'homecare.view',
+                'permission' => ['homecare.view', 'homecare.visits.own', 'homecare.visits.review'],
+                'home_permission' => 'homecare.view',
                 'home_route' => 'home-care.index',
                 'sidebar' => [
-                    ['label' => 'Clients', 'route' => 'home-care.index', 'active_patterns' => ['home-care.clients.*']],
+                    ['label' => 'My visits', 'route' => 'home-care.my.today', 'permission' => 'homecare.visits.own', 'active_patterns' => ['home-care.my.*']],
+                    ['label' => 'Clients', 'route' => 'home-care.index', 'permission' => 'homecare.view', 'active_patterns' => ['home-care.clients.*']],
                     ['label' => 'Schedule', 'route' => 'home-care.schedule.board', 'permission' => 'homecare.schedule.view', 'active_patterns' => ['home-care.schedule.board', 'home-care.schedule.visit']],
                     ['label' => 'Open visits', 'route' => 'home-care.schedule.open', 'permission' => 'homecare.schedule.view'],
+                    ['label' => 'Visit review', 'route' => 'home-care.review.index', 'permission' => 'homecare.visits.review', 'active_patterns' => ['home-care.review.*', 'home-care.incidents.*']],
                     ['label' => 'Schedule setup', 'route' => 'home-care.schedule.setup', 'permission' => 'homecare.schedule.view'],
                 ],
                 'top_menu' => [
                     [
                         'label' => 'Home Care',
                         'items' => [
-                            ['label' => 'Clients', 'route' => 'home-care.index'],
+                            ['label' => 'My visits', 'route' => 'home-care.my.today', 'permission' => 'homecare.visits.own'],
+                            ['label' => 'Clients', 'route' => 'home-care.index', 'permission' => 'homecare.view'],
+                            ['label' => 'Visit review', 'route' => 'home-care.review.index', 'permission' => 'homecare.visits.review'],
                             ['label' => 'Schedule', 'route' => 'home-care.schedule.board', 'permission' => 'homecare.schedule.view'],
                             ['label' => 'Open visits', 'route' => 'home-care.schedule.open', 'permission' => 'homecare.schedule.view'],
                         ],

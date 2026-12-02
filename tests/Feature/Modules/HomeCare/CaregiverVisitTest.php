@@ -88,6 +88,27 @@ describe('The caregiver area', function (): void {
     });
 });
 
+describe('The menu', function (): void {
+    function homeCareMenuPaths(string $html): array
+    {
+        preg_match_all('#href="([^"]*)"#', $html, $matches);
+
+        return collect($matches[1])->map(fn (string $url): ?string => parse_url(html_entity_decode($url), PHP_URL_PATH))->filter(fn (?string $path): bool => str_starts_with((string) $path, '/home-care'))->unique()->values()->all();
+    }
+
+    test('a caregiver sees only their own visits in the Home Care menu and a coordinator sees the review', function (): void {
+        [$user, $tenant, $client, $me] = caregiverFixture();
+        liveVisit($tenant, $client, $me, -30);
+
+        $paths = homeCareMenuPaths($this->actingAs($user)->get(route('home-care.my.today'))->assertOk()->getContent());
+        expect($paths)->toContain('/home-care/my-visits')->not->toContain('/home-care', '/home-care/visits/review', '/home-care/schedule', '/home-care/schedule/setup');
+
+        $user->givePermissionTo(['homecare.view', 'homecare.visits.review']);
+        $paths = homeCareMenuPaths($this->actingAs($user)->get(route('home-care.my.today'))->assertOk()->getContent());
+        expect($paths)->toContain('/home-care/my-visits', '/home-care', '/home-care/visits/review');
+    });
+});
+
 describe('Syncing what the phone recorded', function (): void {
     test('a batch of queued actions is applied in time order and returns the fresh visit', function (): void {
         [$user, $tenant, $client, $me] = caregiverFixture();
