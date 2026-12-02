@@ -7,6 +7,7 @@ use App\Modules\HomeCare\Http\Controllers\BillingController;
 use App\Modules\HomeCare\Http\Controllers\CaregiverVisitController;
 use App\Modules\HomeCare\Http\Controllers\CarePlanController;
 use App\Modules\HomeCare\Http\Controllers\ClientController;
+use App\Modules\HomeCare\Http\Controllers\ClientImportController;
 use App\Modules\HomeCare\Http\Controllers\ClientScheduleController;
 use App\Modules\HomeCare\Http\Controllers\ScheduleController;
 use App\Modules\HomeCare\Http\Controllers\ScheduleSetupController;
@@ -16,6 +17,10 @@ use App\Modules\HomeCare\Http\Controllers\VisitTemplateController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [ClientController::class, 'index'])->name('index');
+Route::get('/clients/import', [ClientImportController::class, 'index'])->name('clients.import');
+Route::get('/clients/import/template', [ClientImportController::class, 'template'])->name('clients.import.template');
+Route::post('/clients/import/preview', [ClientImportController::class, 'preview'])->name('clients.import.preview');
+Route::post('/clients/import/commit', [ClientImportController::class, 'commit'])->name('clients.import.commit');
 Route::post('/clients', [ClientController::class, 'store'])->name('clients.store');
 Route::get('/clients/{client}', [ClientController::class, 'show'])->name('clients.show');
 Route::put('/clients/{client}', [ClientController::class, 'update'])->name('clients.update');

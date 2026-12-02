@@ -9,6 +9,7 @@
     <div>
         <h1 class="text-xl font-bold text-foreground">Clients</h1>
         <p class="text-xs text-muted-foreground">People you provide care to at home. Each client is also a Beneficiaries record, so consent and access logging apply.</p>
+        @if($canManage)<a class="mt-2 inline-block text-xs underline" href="{{ route('home-care.clients.import') }}">Import clients from a spreadsheet</a>@endif
     </div>
 
     @include('home-care::partials-alerts')
