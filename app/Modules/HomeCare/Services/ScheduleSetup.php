@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Modules\HomeCare\Services;
 
+use App\Models\Permission;
+use App\Models\Role;
+use App\Models\User;
 use App\Modules\HomeCare\Models\HcAvailability;
 use App\Modules\HomeCare\Models\HcAvailabilityException;
 use App\Modules\HomeCare\Models\HcCaregiver;
@@ -12,7 +15,9 @@ use App\Modules\HomeCare\Models\HcSetting;
 use App\Modules\HomeCare\Models\HcSkill;
 use App\Modules\HomeCare\Models\HcVisitType;
 use App\Modules\HrmsCore\Models\Employees\Employee;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Spatie\Permission\PermissionRegistrar;
 
 /** Maintains the lists scheduling depends on: visit types, skills, who can be scheduled and when they are free. */
 final class ScheduleSetup
@@ -28,6 +33,45 @@ final class ScheduleSetup
         ]);
 
         return $setting;
+    }
+
+    /** @param array<string, mixed> $data */
+    public function saveVisitSettings(string $tenantId, array $data): HcSetting
+    {
+        $setting = app(ScheduleSettings::class)->for($tenantId);
+        $setting->update(collect($data)->only(['location_mode', 'late_after_minutes', 'missed_after_minutes', 'duration_tolerance_percent', 'early_checkin_minutes', 'checkout_grace_minutes', 'location_retention_days'])->all());
+
+        return $setting;
+    }
+
+    /** Gives or removes the phone-app role for the user linked to a caregiver's HR record. */
+    public function setCaregiverAccess(string $tenantId, int $employeeId, bool $grant): void
+    {
+        $employee = $this->employee($tenantId, $employeeId);
+        $user = $employee->user_id === null ? null : User::query()->find($employee->user_id);
+        if (! $user instanceof User) {
+            throw ValidationException::withMessages(['employee_id' => 'Link a user account to this employee in HR first, then give app access.']);
+        }
+
+        $registrar = app(PermissionRegistrar::class);
+        $previous = $registrar->getPermissionsTeamId();
+        setPermissionsTeamId($tenantId);
+
+        try {
+            Permission::query()->firstOrCreate(['name' => 'homecare.visits.own', 'guard_name' => 'web'], ['category' => 'home-care', 'uuid' => (string) Str::uuid()]);
+            $role = Role::query()->firstOrCreate(['tenant_id' => $tenantId, 'guard_name' => 'web', 'name' => 'Caregiver'], ['slug' => 'caregiver']);
+            $role->givePermissionTo('homecare.visits.own');
+
+            if ($grant) {
+                $user->tenants()->syncWithoutDetaching([$tenantId]);
+                $user->assignRole($role);
+            } else {
+                $user->removeRole($role);
+            }
+        } finally {
+            $registrar->setPermissionsTeamId($previous);
+            $registrar->forgetCachedPermissions();
+        }
     }
 
     /** @param array{name: string, default_minutes: int, required_skill_id?: int|null, required_credential_type_id?: int|null, is_active?: bool} $data */

@@ -10,6 +10,7 @@ use App\Modules\HomeCare\Http\Controllers\ClientScheduleController;
 use App\Modules\HomeCare\Http\Controllers\ScheduleController;
 use App\Modules\HomeCare\Http\Controllers\ScheduleSetupController;
 use App\Modules\HomeCare\Http\Controllers\VisitController;
+use App\Modules\HomeCare\Http\Controllers\VisitReviewController;
 use App\Modules\HomeCare\Http\Controllers\VisitTemplateController;
 use Illuminate\Support\Facades\Route;
 
@@ -57,3 +58,13 @@ Route::get('/my-visits/visits/{visit}', [CaregiverVisitController::class, 'visit
 Route::get('/my-visits/token', [CaregiverVisitController::class, 'token'])->name('my.token');
 Route::get('/my-visits/sw.js', [CaregiverVisitController::class, 'serviceWorker'])->name('my.sw');
 Route::post('/my-visits/sync', [CaregiverVisitController::class, 'sync'])->name('my.sync');
+
+Route::get('/visits/review', [VisitReviewController::class, 'index'])->name('review.index');
+Route::get('/visits/review/{visit}', [VisitReviewController::class, 'show'])->name('review.show');
+Route::post('/visits/review/{visit}/approve', [VisitReviewController::class, 'approve'])->name('review.approve');
+Route::post('/visits/review/{visit}/adjust', [VisitReviewController::class, 'adjust'])->name('review.adjust');
+Route::post('/visits/review/{visit}/reject', [VisitReviewController::class, 'reject'])->name('review.reject');
+Route::post('/visits/review/{visit}/reopen', [VisitReviewController::class, 'reopen'])->name('review.reopen');
+Route::post('/visits/review/{visit}/manual', [VisitReviewController::class, 'manual'])->name('review.manual');
+Route::post('/incidents/{incident}/acknowledge', [VisitReviewController::class, 'acknowledgeIncident'])->name('incidents.acknowledge');
+Route::post('/incidents/{incident}/close', [VisitReviewController::class, 'closeIncident'])->name('incidents.close');

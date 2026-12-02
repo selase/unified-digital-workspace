@@ -68,7 +68,7 @@ final class HcVisit extends Model
     public const REASONS = [
         'late_start' => 'Started late', 'short_visit' => 'Shorter than booked', 'long_visit' => 'Longer than booked', 'tasks_incomplete' => 'Tasks not all done',
         'no_location' => 'No location recorded', 'incident' => 'Incident reported', 'not_delivered' => 'Care not delivered', 'outside_window' => 'Checked in outside the visit window',
-        'clock_adjusted' => 'Phone clock adjusted', 'not_closed' => 'Not checked out', 'not_started' => 'No check-in', 'manual_entry' => 'Entered by hand',
+        'clock_adjusted' => 'Phone clock adjusted', 'not_closed' => 'Not checked out', 'not_started' => 'No check-in', 'manual_entry' => 'Entered by hand', 'reopened' => 'Reopened for review',
     ];
 
     public const CANCEL_REASONS = [

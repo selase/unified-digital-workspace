@@ -28,7 +28,7 @@ final class ScheduleController extends Controller
         $setting = $settings->for($tenantId);
         $base = ['timezone' => $setting->timezone, 'canManage' => (bool) $request->user()?->can('homecare.schedule.manage')];
         if ($setting->timezone === null) {
-            return view('home-care::schedule.board', [...$base, 'rows' => [], 'days' => [], 'open' => collect(), 'week' => null, 'mode' => 'caregivers', 'area' => '', 'type' => '', 'types' => collect(), 'beyondWindow' => false]);
+            return view('home-care::schedule.board', [...$base, 'rows' => [], 'days' => [], 'open' => collect(), 'reviewCount' => 0, 'week' => null, 'mode' => 'caregivers', 'area' => '', 'type' => '', 'types' => collect(), 'beyondWindow' => false]);
         }
 
         $timezone = $setting->timezone;
@@ -59,6 +59,7 @@ final class ScheduleController extends Controller
             ...$base, 'rows' => $rows, 'days' => $days, 'week' => $monday, 'mode' => $mode, 'area' => $area, 'type' => $type,
             'open' => $visits->where('status', HcVisit::OPEN), 'types' => HcVisitType::query()->where('tenant_id', $tenantId)->orderBy('name')->get(),
             'areas' => HcClient::query()->where('tenant_id', $tenantId)->whereNotNull('area')->distinct()->orderBy('area')->pluck('area'),
+            'reviewCount' => $request->user()?->can('homecare.visits.review') ? HcVisit::query()->where('tenant_id', $tenantId)->where('review_status', HcVisit::REVIEW_NEEDS)->count() : 0,
             'beyondWindow' => $monday->gt(CarbonImmutable::now($timezone)->addWeeks($setting->window_weeks)),
         ]);
     }

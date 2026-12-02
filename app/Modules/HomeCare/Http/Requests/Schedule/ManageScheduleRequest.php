@@ -45,7 +45,17 @@ final class ManageScheduleRequest extends FormRequest
                 'ends_at' => ['nullable', 'required_if:is_available,1', 'date_format:H:i', 'after:starts_at'],
                 'reason' => ['nullable', 'string', 'max:255'],
             ],
-            default => ['form' => ['required', 'in:settings,type,skill,caregiver,employee_skills,availability,exception']],
+            'visit_settings' => [
+                'location_mode' => ['required', Rule::in(['off', 'optional', 'required'])],
+                'late_after_minutes' => ['required', 'integer', 'min:1', 'max:240'],
+                'missed_after_minutes' => ['required', 'integer', 'gte:late_after_minutes', 'max:720'],
+                'duration_tolerance_percent' => ['required', 'integer', 'min:0', 'max:100'],
+                'early_checkin_minutes' => ['required', 'integer', 'min:0', 'max:240'],
+                'checkout_grace_minutes' => ['required', 'integer', 'min:0', 'max:240'],
+                'location_retention_days' => ['required', 'integer', 'min:7', 'max:3650'],
+            ],
+            'caregiver_access' => ['employee_id' => ['required', 'integer'], 'grant' => ['required', 'boolean']],
+            default => ['form' => ['required', 'in:settings,type,skill,caregiver,employee_skills,availability,exception,visit_settings,caregiver_access']],
         };
     }
 
@@ -55,7 +65,7 @@ final class ManageScheduleRequest extends FormRequest
         return [
             'timezone.in' => 'Choose a valid timezone.',
             'ends_at.after' => 'The end time must be after the start time.',
-            'name.required' => 'Enter a name.',
+            'name.required' => 'Enter a name.', 'missed_after_minutes.gte' => 'The missed time must be the same as or longer than the late time.',
         ];
     }
 }

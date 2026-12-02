@@ -35,6 +35,8 @@
             <a class="kt-btn kt-btn-outline kt-btn-sm" href="{{ route('home-care.schedule.board', ['week' => $week->addWeek()->toDateString(), 'mode' => $mode, 'area' => $area, 'type' => $type]) }}">Next →</a>
         </form>
 
+        @if($reviewCount > 0)<a class="rounded-lg bg-muted/30 p-3 text-sm text-amber-700 hover:bg-muted/50" href="{{ route('home-care.review.index') }}">{{ $reviewCount }} visit(s) need review →</a>@endif
+
         @if($beyondWindow)<div class="rounded-lg bg-muted/30 p-3 text-sm">Recurring visits are only generated a few weeks ahead, so this week shows one-off visits only.</div>@endif
 
         @if($open->isNotEmpty())
@@ -61,6 +63,7 @@
                                         {{ $mode === 'caregivers' ? $visit->client->beneficiary->full_name : ($visit->employee ? trim($visit->employee->first_name.' '.$visit->employee->last_name) : 'Open') }}
                                         <span class="text-muted-foreground">{{ $visit->type->name }}</span>
                                         @if($visit->differs_from_template)<span class="text-amber-700"> · differs from template</span>@endif
+                                        @if($visit->outcome)<span class="{{ $visit->review_status === 'needs_review' ? 'text-amber-700' : 'text-green-700' }}"> · {{ ['in_progress' => 'in progress', 'completed' => 'done', 'not_delivered' => 'not delivered', 'missed' => 'missed'][$visit->outcome] ?? $visit->outcome }}@if($visit->review_status === 'needs_review') (review)@endif</span>@endif
                                         @if($visit->needs_attention)<span class="text-red-700"> · needs attention</span>@endif
                                     </a>
                                 @endforeach
