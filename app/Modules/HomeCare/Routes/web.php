@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Modules\HomeCare\Http\Controllers\AssessmentController;
 use App\Modules\HomeCare\Http\Controllers\CarePlanController;
 use App\Modules\HomeCare\Http\Controllers\ClientController;
+use App\Modules\HomeCare\Http\Controllers\ScheduleSetupController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [ClientController::class, 'index'])->name('index');
@@ -24,3 +25,7 @@ Route::put('/plans/{plan}', [CarePlanController::class, 'update'])->name('plans.
 Route::post('/plans/{plan}/tasks', [CarePlanController::class, 'addTask'])->name('plans.tasks.store');
 Route::delete('/plans/{plan}/tasks/{task}', [CarePlanController::class, 'removeTask'])->name('plans.tasks.destroy');
 Route::post('/plans/{plan}/approve', [CarePlanController::class, 'approve'])->name('plans.approve');
+
+Route::get('/schedule/setup', [ScheduleSetupController::class, 'index'])->name('schedule.setup');
+Route::post('/schedule/setup', [ScheduleSetupController::class, 'save'])->name('schedule.setup.save');
+Route::delete('/schedule/setup/{kind}/{uuid}', [ScheduleSetupController::class, 'destroy'])->name('schedule.setup.destroy');
