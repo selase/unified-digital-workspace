@@ -5,6 +5,8 @@ declare(strict_types=1);
 use App\Modules\HomeCare\Http\Controllers\AssessmentController;
 use App\Modules\HomeCare\Http\Controllers\CarePlanController;
 use App\Modules\HomeCare\Http\Controllers\ClientController;
+use App\Modules\HomeCare\Http\Controllers\ClientScheduleController;
+use App\Modules\HomeCare\Http\Controllers\ScheduleController;
 use App\Modules\HomeCare\Http\Controllers\ScheduleSetupController;
 use App\Modules\HomeCare\Http\Controllers\VisitController;
 use App\Modules\HomeCare\Http\Controllers\VisitTemplateController;
@@ -42,3 +44,8 @@ Route::post('/visits/{visit}/cancel', [VisitController::class, 'cancel'])->name(
 Route::post('/visits/{visit}/reopen', [VisitController::class, 'reopen'])->name('visits.reopen');
 Route::post('/visits/{visit}/assign', [VisitController::class, 'assign'])->name('visits.assign');
 Route::post('/visits/{visit}/unassign', [VisitController::class, 'unassign'])->name('visits.unassign');
+
+Route::get('/schedule', [ScheduleController::class, 'board'])->name('schedule.board');
+Route::get('/schedule/open', [ScheduleController::class, 'open'])->name('schedule.open');
+Route::get('/schedule/visits/{visit}', [ScheduleController::class, 'show'])->name('schedule.visit');
+Route::post('/clients/{client}/scheduling', [ClientScheduleController::class, 'preferences'])->name('clients.scheduling');

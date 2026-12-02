@@ -910,12 +910,17 @@ final class WorkspaceNavigation
                 'home_route' => 'home-care.index',
                 'sidebar' => [
                     ['label' => 'Clients', 'route' => 'home-care.index', 'active_patterns' => ['home-care.clients.*']],
+                    ['label' => 'Schedule', 'route' => 'home-care.schedule.board', 'permission' => 'homecare.schedule.view', 'active_patterns' => ['home-care.schedule.board', 'home-care.schedule.visit']],
+                    ['label' => 'Open visits', 'route' => 'home-care.schedule.open', 'permission' => 'homecare.schedule.view'],
+                    ['label' => 'Schedule setup', 'route' => 'home-care.schedule.setup', 'permission' => 'homecare.schedule.view'],
                 ],
                 'top_menu' => [
                     [
                         'label' => 'Home Care',
                         'items' => [
                             ['label' => 'Clients', 'route' => 'home-care.index'],
+                            ['label' => 'Schedule', 'route' => 'home-care.schedule.board', 'permission' => 'homecare.schedule.view'],
+                            ['label' => 'Open visits', 'route' => 'home-care.schedule.open', 'permission' => 'homecare.schedule.view'],
                         ],
                     ],
                 ],

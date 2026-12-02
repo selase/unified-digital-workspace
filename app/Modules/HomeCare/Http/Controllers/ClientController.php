@@ -8,11 +8,17 @@ use App\Http\Controllers\Controller;
 use App\Modules\Beneficiaries\Services\BeneficiaryService;
 use App\Modules\HomeCare\Http\Requests\ContactRequest;
 use App\Modules\HomeCare\Http\Requests\SaveClientRequest;
-use App\Modules\HomeCare\Models\HcAssessment;
+use App\Modules\HomeCare\Models\HcCaregiver;
 use App\Modules\HomeCare\Models\HcCarePlan;
 use App\Modules\HomeCare\Models\HcClient;
+use App\Modules\HomeCare\Models\HcClientPreference;
+use App\Modules\HomeCare\Models\HcClientScheduling;
 use App\Modules\HomeCare\Models\HcContact;
+use App\Modules\HomeCare\Models\HcVisit;
+use App\Modules\HomeCare\Models\HcVisitTemplate;
+use App\Modules\HomeCare\Models\HcVisitType;
 use App\Modules\HomeCare\Services\ClientService;
+use App\Modules\HomeCare\Services\ScheduleSettings;
 use App\Modules\HomeCare\Support\ResolvesHomeCareTenant;
 use App\Modules\HrmsCore\Models\Employees\Employee;
 use DomainException;
@@ -28,7 +34,7 @@ final class ClientController extends Controller
     {
         $tenantId = $this->allow($request, 'homecare.view');
         $status = (string) $request->query('status', '');
-        $search = trim((string) $request->query('q', ''));
+        $search = mb_trim((string) $request->query('q', ''));
 
         $clients = HcClient::query()->where('tenant_id', $tenantId)->with('beneficiary:id,full_name,reference,phone')
             ->when(array_key_exists($status, HcClient::STATUSES), fn ($query) => $query->where('status', $status))
@@ -68,6 +74,7 @@ final class ClientController extends Controller
             'assessments' => $clinical ? $model->assessments()->with('assessor:id,first_name,last_name')->orderByDesc('version')->get() : collect(),
             'plans' => $clinical ? $model->plans()->with('tasks')->orderByDesc('version')->get() : collect(),
             'employees' => $clinical ? Employee::query()->where('tenant_id', $tenantId)->where('is_active', true)->orderBy('first_name')->get(['id', 'tenant_id', 'first_name', 'last_name']) : collect(),
+            'schedule' => $request->user()?->can('homecare.schedule.view') ? $this->scheduleData($request, $tenantId, $model) : null,
             'can' => [
                 'manage' => (bool) $request->user()?->can('homecare.manage'), 'clinical' => $clinical,
                 'sensitive' => (bool) $request->user()?->can('homecare.sensitive'),
@@ -119,6 +126,25 @@ final class ClientController extends Controller
         }
 
         return back()->with('success', 'Contact removed.');
+    }
+
+    /** @return array<string, mixed> */
+    private function scheduleData(Request $request, string $tenantId, HcClient $client): array
+    {
+        $caregiverIds = HcCaregiver::query()->where('tenant_id', $tenantId)->where('is_active', true)->pluck('employee_id');
+        $preferences = HcClientPreference::query()->where('client_id', $client->id)->get()->groupBy('kind');
+
+        return [
+            'canManage' => (bool) $request->user()?->can('homecare.schedule.manage'),
+            'timezone' => app(ScheduleSettings::class)->for($tenantId)->timezone,
+            'types' => HcVisitType::query()->where('tenant_id', $tenantId)->where('is_active', true)->orderBy('name')->get(),
+            'templates' => HcVisitTemplate::query()->where('client_id', $client->id)->where('is_active', true)->with(['type', 'defaultEmployee:id,tenant_id,first_name,last_name'])->orderBy('id')->get(),
+            'visits' => HcVisit::query()->where('client_id', $client->id)->where('status', '!=', HcVisit::CANCELLED)->where('starts_at', '>=', now())->with(['type', 'employee:id,tenant_id,first_name,last_name'])->orderBy('starts_at')->limit(15)->get(),
+            'caregivers' => Employee::query()->where('tenant_id', $tenantId)->whereIn('id', $caregiverIds)->orderBy('first_name')->get(['id', 'tenant_id', 'first_name', 'last_name']),
+            'preferred' => ($preferences[HcClientPreference::PREFERRED] ?? collect())->pluck('employee_id')->all(),
+            'avoid' => ($preferences[HcClientPreference::AVOID] ?? collect())->pluck('employee_id')->all(),
+            'gender' => HcClientScheduling::query()->where('client_id', $client->id)->value('preferred_caregiver_gender'),
+        ];
     }
 
     /** @return array<string, mixed> */

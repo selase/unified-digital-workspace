@@ -145,5 +145,8 @@
             @endif
         </div></div>
     @endif
+    @if($schedule)
+        @include('home-care::schedule.client-section')
+    @endif
 </div>
 @endsection
