@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\HomeCare\Http\Controllers\AssessmentController;
+use App\Modules\HomeCare\Http\Controllers\CaregiverVisitController;
 use App\Modules\HomeCare\Http\Controllers\CarePlanController;
 use App\Modules\HomeCare\Http\Controllers\ClientController;
 use App\Modules\HomeCare\Http\Controllers\ClientScheduleController;
@@ -49,3 +50,10 @@ Route::get('/schedule', [ScheduleController::class, 'board'])->name('schedule.bo
 Route::get('/schedule/open', [ScheduleController::class, 'open'])->name('schedule.open');
 Route::get('/schedule/visits/{visit}', [ScheduleController::class, 'show'])->name('schedule.visit');
 Route::post('/clients/{client}/scheduling', [ClientScheduleController::class, 'preferences'])->name('clients.scheduling');
+
+Route::get('/my-visits', [CaregiverVisitController::class, 'today'])->name('my.today');
+Route::get('/my-visits/history', [CaregiverVisitController::class, 'history'])->name('my.history');
+Route::get('/my-visits/visits/{visit}', [CaregiverVisitController::class, 'visit'])->name('my.visit');
+Route::get('/my-visits/token', [CaregiverVisitController::class, 'token'])->name('my.token');
+Route::get('/my-visits/sw.js', [CaregiverVisitController::class, 'serviceWorker'])->name('my.sw');
+Route::post('/my-visits/sync', [CaregiverVisitController::class, 'sync'])->name('my.sync');
