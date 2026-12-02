@@ -153,3 +153,36 @@ function activePlanWithTasks(HcClient $client, array $titles = ['Wash and dress'
 
     return $plans->approve($plan, null);
 }
+
+function createBillingContext(): array
+{
+    [$user, $tenant] = createHomeCareContext();
+    scheduleSetup($tenant);
+    TenantFeature::query()->create(['tenant_id' => $tenant->id, 'feature_key' => 'module-finance', 'enabled' => true, 'meta' => ['source' => 'complimentary']]);
+    app(ModuleManager::class)->enableForTenant('finance', $tenant);
+    Artisan::call('migrate', ['--database' => 'tenant', '--path' => app_path('Modules/Finance/Database/Migrations'), '--realpath' => true, '--force' => true]);
+    foreach (config('modules.finance.permissions') as $permission) {
+        Permission::firstOrCreate(['name' => $permission, 'guard_name' => 'web'], ['category' => 'finance', 'uuid' => (string) Str::uuid()]);
+    }
+    $user->givePermissionTo(config('modules.finance.permissions'));
+
+    return [$user, $tenant, activeHomeCareClient($tenant)];
+}
+
+function payerContact(Tenant $tenant, string $name = 'Boateng Family'): App\Modules\Finance\Models\FinContact
+{
+    return App\Modules\Finance\Models\FinContact::query()->create(['tenant_id' => $tenant->id, 'name' => $name, 'email' => 'family@example.test', 'is_customer' => true, 'is_active' => true]);
+}
+
+function serviceRate(Tenant $tenant, App\Modules\HomeCare\Models\HcVisitType $type, int $rate, string $unit = 'hour', array $overrides = []): App\Modules\HomeCare\Models\HcServiceRate
+{
+    return App\Modules\HomeCare\Models\HcServiceRate::query()->create(['tenant_id' => $tenant->id, 'visit_type_id' => $type->id, 'unit' => $unit, 'bill_rate' => $rate, 'effective_from' => '2026-01-01', 'is_active' => true, ...$overrides])->refresh();
+}
+
+function billableVisit(Tenant $tenant, HcClient $client, Employee $employee, string $date, string $time, int $minutes, array $overrides = []): App\Modules\HomeCare\Models\HcVisit
+{
+    return visitOn($tenant, $client, CarbonImmutable::parse($date), $time, $minutes, [
+        'status' => App\Modules\HomeCare\Models\HcVisit::ASSIGNED, 'employee_id' => $employee->id, 'review_status' => App\Modules\HomeCare\Models\HcVisit::REVIEW_AUTO,
+        'approved_minutes' => $minutes, 'outcome' => App\Modules\HomeCare\Models\HcVisit::OUTCOME_COMPLETED, ...$overrides,
+    ]);
+}

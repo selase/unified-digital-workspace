@@ -29,6 +29,7 @@ return [
         'homecare.schedule.manage',
         'homecare.visits.own',
         'homecare.visits.review',
+        'homecare.billing',
     ],
     'routes' => [
         'web' => true,

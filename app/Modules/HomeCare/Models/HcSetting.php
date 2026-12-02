@@ -20,7 +20,7 @@ final class HcSetting extends Model
 
     protected $fillable = [
         'tenant_id', 'timezone', 'weekly_overtime_minutes', 'window_weeks', 'location_mode', 'late_after_minutes', 'missed_after_minutes',
-        'duration_tolerance_percent', 'early_checkin_minutes', 'checkout_grace_minutes', 'location_retention_days',
+        'duration_tolerance_percent', 'early_checkin_minutes', 'checkout_grace_minutes', 'location_retention_days', 'billing_increment_minutes',
     ];
 
     /** @return array<string, string> */
@@ -28,7 +28,7 @@ final class HcSetting extends Model
     {
         return [
             'weekly_overtime_minutes' => 'integer', 'window_weeks' => 'integer', 'late_after_minutes' => 'integer', 'missed_after_minutes' => 'integer',
-            'duration_tolerance_percent' => 'integer', 'early_checkin_minutes' => 'integer', 'checkout_grace_minutes' => 'integer', 'location_retention_days' => 'integer',
+            'duration_tolerance_percent' => 'integer', 'early_checkin_minutes' => 'integer', 'checkout_grace_minutes' => 'integer', 'location_retention_days' => 'integer', 'billing_increment_minutes' => 'integer',
         ];
     }
 }

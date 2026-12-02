@@ -53,6 +53,9 @@ final class VisitReviewService
     public function reopen(HcVisit $visit, User $actor): HcVisit
     {
         $this->guard($visit, $actor, [HcVisit::REVIEW_AUTO, HcVisit::REVIEW_APPROVED, HcVisit::REVIEW_ADJUSTED, HcVisit::REVIEW_REJECTED]);
+        if (app(VisitBilling::class)->isBilled($visit)) {
+            throw new DomainException('This visit is on an invoice. Void the invoice in Finance before reopening it.');
+        }
 
         $reasons = [...CleanVisitTest::evaluate($visit, $this->settings->for($visit->tenant_id)), 'reopened'];
         $visit->forceFill(['review_status' => HcVisit::REVIEW_NEEDS, 'review_reasons' => array_values(array_unique($reasons)), 'approved_minutes' => null, 'reviewed_by' => null, 'reviewed_at' => null])->save();
