@@ -14,7 +14,7 @@ final class RulePackRegistry
 
     public function __construct()
     {
-        foreach ([new ManualRulePack, new ExportOnlyRulePack] as $pack) {
+        foreach ([new ManualRulePack, new ExportOnlyRulePack, new GhanaRulePack] as $pack) {
             $this->register($pack);
         }
     }
@@ -33,6 +33,12 @@ final class RulePackRegistry
     public function options(): array
     {
         return array_map(fn (RulePack $pack): string => $pack->label(), $this->packs);
+    }
+
+    /** @return array<string, string> */
+    public function descriptions(): array
+    {
+        return array_map(fn (RulePack $pack): string => $pack->description(), $this->packs);
     }
 
     /** @return list<string> */

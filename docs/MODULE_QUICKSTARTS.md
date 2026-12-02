@@ -325,7 +325,9 @@ _Source: `app/Modules/Beneficiaries/Routes/web.php`; `Services/BeneficiaryServic
 5. When a run is marked paid, each employee with an email address is emailed that their payslip is ready (a sign-in link, no amounts). Turn this off in Setup, "Payslip emails", or use "Send payslip emails" on a paid run to send any that are still waiting.
 6. If an outside payroll provider calculates tax for you, choose the "Export only" rule pack and use "Download for an outside payroll provider": one row per person with regular and overtime hours, each earning, and gross pay.
 
-**Limits:** statutory tax and pension rates are not built in. You set them yourself as percentage or fixed pay items until a country rule pack is added. There is no payslip email or PDF yet. Run a month in parallel with your current process before relying on it.
+**Ghana:** choose the "Ghana (PAYE and SSNIT)" rule pack on a pay group to have PAYE and SSNIT calculated for resident employees from the Ghana Revenue Authority table effective 1 September 2026. It works one calendar month at a time and refuses months before September 2026. It does not apply the overtime or bonus concessions, non-resident or casual rates, or the SSNIT minimum, so those are taxed as ordinary pay. The rates were taken from the GRA's website on 2 December 2026, and the employer 13% and the Tier 1 and Tier 2 split from payroll guides, so have your accountant confirm them before you rely on the figures.
+
+**Limits:** outside Ghana, statutory tax and pension rates are not built in. You set them yourself as percentage or fixed pay items until a country rule pack is added. There is no payslip email or PDF yet. Run a month in parallel with your current process before relying on it.
 
 _Source: `app/Modules/Payroll/Routes/web.php`; `Services/PayrollRunService.php`; payroll views._
 

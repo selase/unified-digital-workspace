@@ -33,15 +33,17 @@ function alertFixture(): array
 describe('Schedule alerts', function (): void {
     test('a visit starting within 48 hours with nobody assigned alerts once a day', function (): void {
         [$user, $tenant, $client] = alertFixture();
-        visitOn($tenant, $client, CarbonImmutable::now('America/New_York')->addDay()->startOfDay(), '09:00');
+        $soon = visitOn($tenant, $client, CarbonImmutable::now('America/New_York')->addDay()->startOfDay(), '09:00');
         visitOn($tenant, $client, CarbonImmutable::now('America/New_York')->addDays(6)->startOfDay(), '09:00');
         $alerts = app(ScheduleAlerts::class);
+        $dayBefore = $soon->starts_at->copy()->subHours(30);
+        $morningOf = $soon->starts_at->copy()->subHours(5);
 
-        expect($alerts->run())->toBe(1);
-        $alerts->run();
+        expect($alerts->run($dayBefore))->toBe(1);
+        $alerts->run($dayBefore);
         expect($user->notifications()->count())->toBe(1);
 
-        $alerts->run(now()->addDay());
+        $alerts->run($morningOf);
         expect($user->notifications()->count())->toBe(2);
     });
 

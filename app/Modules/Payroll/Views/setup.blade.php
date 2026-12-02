@@ -144,6 +144,11 @@
     </div></div>
 
     <div class="kt-card"><div class="kt-card-content">
+        <h2 class="mb-1 text-sm font-semibold">About the rule packs</h2>
+        <ul class="grid gap-2 text-xs text-muted-foreground">@foreach($packs as $key => $label)<li><strong class="text-foreground">{{ $label }}.</strong> {{ $packDescriptions[$key] ?? '' }}</li>@endforeach</ul>
+    </div></div>
+
+    <div class="kt-card"><div class="kt-card-content">
         <h2 class="mb-1 text-sm font-semibold">Payslip emails</h2>
         <p class="mb-3 text-xs text-muted-foreground">When a run is marked as paid, each employee with an email address is told their payslip is ready. The email has a sign-in link and shows no amounts.</p>
         <form method="POST" action="{{ route('payroll.setup.payslip-emails') }}" class="flex flex-wrap items-center gap-3 text-sm">
