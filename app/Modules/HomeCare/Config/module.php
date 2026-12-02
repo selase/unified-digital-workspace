@@ -27,6 +27,8 @@ return [
         'homecare.sensitive',
         'homecare.schedule.view',
         'homecare.schedule.manage',
+        'homecare.visits.own',
+        'homecare.visits.review',
     ],
     'routes' => [
         'web' => true,

@@ -42,6 +42,16 @@ final class AlertEvent
 
     public const HOMECARE_VISIT_ATTENTION = 'homecare.visit_attention';
 
+    public const HOMECARE_VISIT_LATE = 'homecare.visit_late';
+
+    public const HOMECARE_VISIT_MISSED = 'homecare.visit_missed';
+
+    public const HOMECARE_VISIT_NOT_CLOSED = 'homecare.visit_not_closed';
+
+    public const HOMECARE_VISIT_INCIDENT = 'homecare.visit_incident';
+
+    public const HOMECARE_VISIT_REVIEW = 'homecare.visit_review';
+
     /** @return array<string, array{label: string, description: string}> */
     public static function all(): array
     {
@@ -61,6 +71,11 @@ final class AlertEvent
             self::HOMECARE_REVIEW_DUE => ['label' => 'Client review due', 'description' => 'A client\'s care plan or assessment is due for review within 14 days, or is overdue.'],
             self::HOMECARE_OPEN_VISIT => ['label' => 'Visit still unassigned', 'description' => 'A home care visit starting within 48 hours has no caregiver.'],
             self::HOMECARE_VISIT_ATTENTION => ['label' => 'Assigned visit needs attention', 'description' => 'A caregiver on an upcoming visit is no longer eligible, for example because a credential lapsed or leave was approved.'],
+            self::HOMECARE_VISIT_LATE => ['label' => 'Visit not started', 'description' => 'A caregiver has not checked in a few minutes after a visit was due to start.'],
+            self::HOMECARE_VISIT_MISSED => ['label' => 'Visit missed', 'description' => 'A caregiver has still not checked in a long while after a visit was due to start.'],
+            self::HOMECARE_VISIT_NOT_CLOSED => ['label' => 'Visit not checked out', 'description' => 'A caregiver checked in but did not check out after the visit was due to end.'],
+            self::HOMECARE_VISIT_INCIDENT => ['label' => 'Incident reported on a visit', 'description' => 'A caregiver flagged an incident during a home care visit.'],
+            self::HOMECARE_VISIT_REVIEW => ['label' => 'Visit work needs a look', 'description' => 'Work a caregiver recorded could not be applied to a visit and is waiting for a coordinator.'],
             self::CREDENTIAL_EXPIRING => ['label' => 'Staff credential expiring', 'description' => 'A licence, clearance, screening or training record is within 60 days of expiry, or has expired.'],
         ];
     }

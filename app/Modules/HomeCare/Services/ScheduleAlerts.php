@@ -6,6 +6,8 @@ namespace App\Modules\HomeCare\Services;
 
 use App\Models\Tenant;
 use App\Modules\HomeCare\Models\HcVisit;
+use App\Modules\HomeCare\Models\HcVisitEvent;
+use App\Modules\HomeCare\Models\HcVisitIncident;
 use App\Modules\HrmsCore\Models\Employees\Employee;
 use App\Services\Alerts\AlertDispatcher;
 use App\Services\Alerts\AlertEvent;
@@ -50,6 +52,35 @@ final class ScheduleAlerts
             $tenant, AlertEvent::HOMECARE_VISIT_ATTENTION, 'Caregiver no longer scheduled',
             mb_trim($employee->first_name.' '.$employee->last_name).' can no longer be scheduled. '.$reopened.' upcoming visit(s) are open again and need a new caregiver.',
             'hc-caregiver-stopped-'.$employee->id.'-'.now()->format('YmdHi'), route('home-care.schedule.open', [], false),
+        );
+    }
+
+    public function incidentReported(HcVisitIncident $incident): void
+    {
+        $tenant = Tenant::query()->find($incident->tenant_id);
+        $visit = $incident->visit()->with('client.beneficiary')->first();
+        if (! $tenant instanceof Tenant || ! $visit instanceof HcVisit) {
+            return;
+        }
+
+        $this->alerts->dispatchSafely(
+            $tenant, AlertEvent::HOMECARE_VISIT_INCIDENT, 'Incident reported on a visit',
+            $visit->client->beneficiary->full_name.': '.(HcVisitIncident::KINDS[$incident->kind] ?? 'Incident').'. '.$incident->note,
+            'hc-incident-'.$incident->id, '/home-care/visits/review/'.$visit->uuid,
+        );
+    }
+
+    public function unmatchedEvent(HcVisitEvent $event): void
+    {
+        $tenant = Tenant::query()->find($event->tenant_id);
+        if (! $tenant instanceof Tenant) {
+            return;
+        }
+
+        $this->alerts->dispatchSafely(
+            $tenant, AlertEvent::HOMECARE_VISIT_REVIEW, 'Visit work needs a look',
+            'A caregiver recorded '.str_replace('_', ' ', $event->kind).' that could not be applied: '.$event->message,
+            'hc-unmatched-'.$event->id, '/home-care/visits/review',
         );
     }
 

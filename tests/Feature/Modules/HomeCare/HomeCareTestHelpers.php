@@ -125,3 +125,31 @@ function readyCaregiver(Tenant $tenant, array $overrides = [], bool $available =
 
     return $employee;
 }
+
+function liveVisit(Tenant $tenant, HcClient $client, ?Employee $employee, int $startedMinutesAgo = 180, int $minutes = 60, array $overrides = []): App\Modules\HomeCare\Models\HcVisit
+{
+    $type = App\Modules\HomeCare\Models\HcVisitType::query()->firstOrCreate(['tenant_id' => $tenant->id, 'name' => 'Personal care'], ['default_minutes' => 60])->refresh();
+    $start = CarbonImmutable::now()->subMinutes($startedMinutesAgo)->startOfMinute();
+
+    return App\Modules\HomeCare\Models\HcVisit::query()->create([
+        'tenant_id' => $tenant->id, 'client_id' => $client->id, 'visit_type_id' => $type->id, 'starts_at' => $start, 'ends_at' => $start->addMinutes($minutes),
+        'status' => $employee ? App\Modules\HomeCare\Models\HcVisit::ASSIGNED : App\Modules\HomeCare\Models\HcVisit::OPEN, 'employee_id' => $employee?->id, ...$overrides,
+    ])->refresh();
+}
+
+function visitEvent(App\Modules\HomeCare\Models\HcVisit $visit, Employee $employee, string $kind, int $minutesAfterStart, array $payload = [], ?string $id = null, string $source = 'online'): App\Modules\HomeCare\Models\HcVisitEvent
+{
+    return app(App\Modules\HomeCare\Services\VisitExecutionService::class)->apply($visit->refresh(), $employee, $id ?? 'evt-'.Str::uuid(), $kind, $visit->starts_at->copy()->addMinutes($minutesAfterStart), $payload, $source);
+}
+
+function activePlanWithTasks(HcClient $client, array $titles = ['Wash and dress', 'Prepare lunch']): App\Modules\HomeCare\Models\HcCarePlan
+{
+    $plans = app(App\Modules\HomeCare\Services\CarePlanService::class);
+    $plan = $plans->draft($client->refresh(), null);
+    foreach ($titles as $title) {
+        $plans->addTask($plan, 'meals', $title, null, '');
+    }
+    $plans->update($plan, 'Goal', Carbon::parse('2026-11-23'), Carbon::parse('2027-12-20'));
+
+    return $plans->approve($plan, null);
+}
