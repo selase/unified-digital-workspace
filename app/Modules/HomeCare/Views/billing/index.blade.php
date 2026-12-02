@@ -32,12 +32,11 @@
 
         <div class="kt-card"><div class="kt-card-content flex flex-col gap-3">
             <h2 class="font-semibold">Ready to bill ({{ $preview['ready']->count() }} visits)</h2>
-            @forelse($preview['ready']->groupBy(fn ($row) => $row['payer']->contact_id) as $contactId => $rows)
+            @forelse($lines as $contactId => $payerLines)
                 <div class="rounded-lg bg-muted/30 p-3 text-sm">
-                    <div class="flex items-center justify-between gap-2"><strong>{{ $contacts[$contactId]->name ?? 'Contact #'.$contactId }}</strong><strong>{{ Money::format($rows->sum('amount'), $currency) }}</strong></div>
-                    @foreach($rows->groupBy(fn ($row) => $row['visit']->client_id.'-'.$row['rate']->id) as $group)
-                        @php($first = $group->first())
-                        <div class="text-xs text-muted-foreground">{{ $first['visit']->client->beneficiary->full_name }} · {{ $first['visit']->type->name }} · {{ $group->count() }} visit(s)@if($first['rate']->unit === 'hour'), {{ number_format($group->sum('quantity') / 1000, 2) }} h @endif at {{ Money::format($first['rate']->bill_rate, $currency) }} {{ $first['rate']->unit === 'hour' ? 'an hour' : 'a visit' }}</div>
+                    <div class="flex items-center justify-between gap-2"><strong>{{ $contacts[$contactId]->name ?? 'Contact #'.$contactId }}</strong><strong>{{ Money::format($payerLines->sum('amount'), $currency) }}</strong></div>
+                    @foreach($payerLines as $line)
+                        <div class="text-xs text-muted-foreground">{{ $line['visit']->client->beneficiary->full_name }} · {{ $line['visit']->type->name }} · {{ $line['count'] }} visit(s)@if($line['rate']->unit === 'hour'), {{ number_format($line['quantity'] / 1000, 2) }} h @endif at {{ Money::format($line['rate']->bill_rate, $currency) }} {{ $line['rate']->unit === 'hour' ? 'an hour' : 'a visit' }} = {{ Money::format($line['amount'], $currency) }}</div>
                     @endforeach
                 </div>
             @empty

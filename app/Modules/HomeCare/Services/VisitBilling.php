@@ -30,7 +30,7 @@ final class VisitBilling
     /**
      * What could be billed for the period, what could not and why, and how many visits are still waiting for review.
      *
-     * @return array{ready: Collection<int, array{visit: HcVisit, rate: HcServiceRate, payer: HcClientBilling, quantity: int, amount: int}>, blocked: Collection<int, array{visit: HcVisit, reason: string}>, waiting: int}
+     * @return array{ready: Collection<int, array{visit: HcVisit, rate: HcServiceRate, payer: HcClientBilling, minutes: int, quantity: int, amount: int}>, blocked: Collection<int, array{visit: HcVisit, reason: string}>, waiting: int}
      */
     public function preview(string $tenantId, CarbonInterface $from, CarbonInterface $to): array
     {
@@ -64,8 +64,9 @@ final class VisitBilling
                 continue;
             }
 
-            $quantity = $this->quantity($visit, $rate, $setting->billing_increment_minutes);
-            $ready->push(['visit' => $visit, 'rate' => $rate, 'payer' => $payer, 'quantity' => $quantity, 'amount' => (int) round($quantity * $rate->bill_rate / 1000)]);
+            $minutes = $this->billableMinutes($visit, $setting->billing_increment_minutes);
+            $quantity = $this->thousandths($rate, $minutes);
+            $ready->push(['visit' => $visit, 'rate' => $rate, 'payer' => $payer, 'minutes' => $minutes, 'quantity' => $quantity, 'amount' => (int) round($quantity * $rate->bill_rate / 1000)]);
         }
 
         return ['ready' => $ready, 'blocked' => $blocked, 'waiting' => $waiting];
@@ -90,14 +91,12 @@ final class VisitBilling
 
         foreach ($ready->groupBy(fn (array $row): int => $row['payer']->contact_id) as $contactId => $rows) {
             $contact = FinContact::query()->where('tenant_id', $tenantId)->findOrFail($contactId);
-            $lines = $rows->groupBy(fn (array $row): string => $row['visit']->client_id.'-'.$row['rate']->id)->map(function (Collection $group): array {
-                $first = $group->first();
-                $thousandths = (int) $group->sum('quantity');
-                $unit = $first['rate']->unit === HcServiceRate::HOUR ? ', '.mb_rtrim(mb_rtrim(number_format($thousandths / 1000, 2), '0'), '.').' h' : '';
+            $lines = $this->lines($rows)->map(function (array $line): array {
+                $unit = $line['rate']->unit === HcServiceRate::HOUR ? ', '.mb_rtrim(mb_rtrim(number_format($line['quantity'] / 1000, 2), '0'), '.').' h' : '';
 
                 return [
-                    'description' => $first['visit']->type->name.', '.$first['visit']->client->beneficiary->full_name.': '.$group->count().' visit'.($group->count() === 1 ? '' : 's').$unit,
-                    'quantity' => $thousandths / 1000, 'unit_price' => $first['rate']->bill_rate,
+                    'description' => $line['visit']->type->name.', '.$line['visit']->client->beneficiary->full_name.': '.$line['count'].' visit'.($line['count'] === 1 ? '' : 's').$unit,
+                    'quantity' => $line['quantity'] / 1000, 'unit_price' => $line['rate']->bill_rate,
                 ];
             })->values()->all();
 
@@ -116,6 +115,23 @@ final class VisitBilling
         }
 
         return $invoices;
+    }
+
+    /**
+     * The invoice lines a payer's ready visits become: one per client, visit type and rate. Hours are summed as minutes and converted
+     * once, so the quantity and amount match what Finance will show on the invoice.
+     *
+     * @param  Collection<int, array{visit: HcVisit, rate: HcServiceRate, payer: HcClientBilling, minutes: int, quantity: int, amount: int}>  $rows
+     * @return Collection<int, array{visit: HcVisit, rate: HcServiceRate, count: int, quantity: int, amount: int}>
+     */
+    public function lines(Collection $rows): Collection
+    {
+        return $rows->groupBy(fn (array $row): string => $row['visit']->client_id.'-'.$row['rate']->id)->map(function (Collection $group): array {
+            $first = $group->first();
+            $quantity = $first['rate']->unit === HcServiceRate::VISIT ? $group->count() * 1000 : $this->thousandths($first['rate'], (int) $group->sum('minutes'));
+
+            return ['visit' => $first['visit'], 'rate' => $first['rate'], 'count' => $group->count(), 'quantity' => $quantity, 'amount' => (int) round($quantity * $first['rate']->bill_rate / 1000)];
+        })->values();
     }
 
     /** True when the visit is on an invoice that has not been voided. */
@@ -140,15 +156,15 @@ final class VisitBilling
         return $links->filter(fn (HcVisitBilling $link): bool => $live->contains($link->invoice_id))->pluck('visit_id')->unique()->values();
     }
 
-    private function quantity(HcVisit $visit, HcServiceRate $rate, int $incrementMinutes): int
+    private function billableMinutes(HcVisit $visit, int $incrementMinutes): int
     {
-        if ($rate->unit === HcServiceRate::VISIT) {
-            return 1000;
-        }
-
         $increment = max(1, $incrementMinutes);
-        $billable = (int) ceil((int) $visit->approved_minutes / $increment) * $increment;
 
-        return (int) round($billable * 1000 / 60);
+        return (int) ceil((int) $visit->approved_minutes / $increment) * $increment;
+    }
+
+    private function thousandths(HcServiceRate $rate, int $billableMinutes): int
+    {
+        return $rate->unit === HcServiceRate::VISIT ? 1000 : (int) round($billableMinutes * 1000 / 60);
     }
 }

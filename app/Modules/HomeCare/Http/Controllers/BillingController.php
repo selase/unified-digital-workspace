@@ -40,7 +40,7 @@ final class BillingController extends Controller
 
         return view('home-care::billing.index', [
             'enabled' => $enabled, 'timezone' => $timezone, 'from' => $from, 'to' => $to, 'preview' => $preview,
-            'currency' => $enabled ? $finance->for($tenantId)->base_currency : 'GHS',
+            'currency' => $enabled ? $finance->for($tenantId)->base_currency : 'GHS', 'lines' => $preview === null ? collect() : $preview['ready']->groupBy(fn (array $row): int => $row['payer']->contact_id)->map(fn ($rows) => $billing->lines($rows)),
             'contacts' => $enabled ? FinContact::query()->where('tenant_id', $tenantId)->whereIn('id', HcClientBilling::query()->where('tenant_id', $tenantId)->pluck('contact_id'))->get()->keyBy('id') : collect(),
         ]);
     }

@@ -83,6 +83,20 @@ describe('Previewing and creating invoices', function () use ($from, $to): void 
         expect($invoice->lines)->toHaveCount(1)->and($invoice->lines->first()->quantity_thousandths)->toBe(2_250)->and($invoice->total)->toBe(4_500);
     });
 
+    test('hours are summed before they are converted, so the invoice matches the exact total', function () use ($from, $to): void {
+        [, $tenant, $client, $type, $employee] = billingFixture();
+        serviceRate($tenant, $type, 2_550);
+        foreach (['2026-11-03', '2026-11-05', '2026-11-10'] as $date) {
+            billableVisit($tenant, $client, $employee, $date, '09:00', 50);
+        }
+        $billing = app(VisitBilling::class);
+
+        $line = $billing->lines($billing->preview($tenant->id, $from, $to)['ready'])->first();
+        $invoice = $billing->createDrafts($tenant->id, $from, $to)->first();
+
+        expect($line['quantity'])->toBe(2_500)->and($line['amount'])->toBe(6_375)->and($invoice->total)->toBe(6_375)->and($invoice->lines->first()->quantity_thousandths)->toBe(2_500);
+    });
+
     test('a per-visit rate bills one unit per visit whatever the length', function () use ($from, $to): void {
         [, $tenant, $client, $type, $employee] = billingFixture();
         serviceRate($tenant, $type, 7_500, 'visit');
