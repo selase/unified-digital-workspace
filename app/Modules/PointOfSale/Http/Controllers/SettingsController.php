@@ -93,6 +93,8 @@ final class SettingsController extends Controller
             'refunds_need_approval' => $request->boolean('refunds_need_approval'),
             'receipt_header' => $request->validated('receipt_header'),
             'receipt_footer' => $request->validated('receipt_footer'),
+            'receipt_width' => (int) $request->validated('receipt_width', $settings->receipt_width),
+            'auto_print' => $request->boolean('auto_print'),
             'accounts' => collect((array) $request->validated('accounts', $settings->accounts ?? []))
                 ->only(array_keys(self::ACCOUNT_LABELS))
                 ->map(fn ($id): ?int => $id !== null && FinAccount::query()->where('tenant_id', $tenantId)->whereKey($id)->exists() ? (int) $id : null)

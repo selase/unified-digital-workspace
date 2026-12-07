@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Modules\PointOfSale\Http\Controllers\CategoryController;
 use App\Modules\PointOfSale\Http\Controllers\HomeController;
 use App\Modules\PointOfSale\Http\Controllers\ItemController;
+use App\Modules\PointOfSale\Http\Controllers\ReceiptController;
 use App\Modules\PointOfSale\Http\Controllers\RegisterController;
 use App\Modules\PointOfSale\Http\Controllers\SaleController;
 use App\Modules\PointOfSale\Http\Controllers\SellController;
@@ -60,3 +61,7 @@ Route::prefix('sell')->name('sell.')->group(function (): void {
     Route::post('/held', [SellController::class, 'hold'])->name('held.store');
     Route::delete('/held/{held}', [SellController::class, 'take'])->name('held.take');
 });
+
+Route::get('/receipts/{sale}/print', [ReceiptController::class, 'print'])->name('receipts.print');
+Route::post('/receipts/{sale}/email', [ReceiptController::class, 'email'])->name('receipts.email');
+Route::post('/receipts/{sale}/sms', [ReceiptController::class, 'sms'])->name('receipts.sms');

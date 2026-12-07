@@ -48,6 +48,13 @@
             <label class="grid gap-1 text-sm">Largest discount a cashier may give without approval (%)
                 <input type="number" name="discount_limit_percent" min="0" max="100" step="0.5" value="{{ $settings->discount_limit_bp / 100 }}" class="kt-input">
             </label>
+            <label class="grid gap-1 text-sm">Receipt paper
+                <select name="receipt_width" class="kt-input">
+                    <option value="80" @selected((int) $settings->receipt_width === 80)>80 mm</option>
+                    <option value="58" @selected((int) $settings->receipt_width === 58)>58 mm</option>
+                </select>
+            </label>
+            <label class="flex items-center gap-2 text-sm"><input type="hidden" name="auto_print" value="0"><input type="checkbox" name="auto_print" value="1" @checked($settings->auto_print)> Print the receipt after every sale</label>
             <label class="grid gap-1 text-sm sm:col-span-2">Receipt header
                 <textarea name="receipt_header" rows="2" maxlength="500" class="kt-input">{{ $settings->receipt_header }}</textarea>
             </label>

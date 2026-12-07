@@ -59,6 +59,7 @@ final class SellController extends Controller
                 'registerId' => $register->id,
                 'currency' => (string) ($finance->for($tenantId)->base_currency ?: 'GHS'),
                 'cashRounding' => (string) $settings->cash_rounding,
+                'autoPrint' => (bool) $settings->auto_print,
                 'features' => $features,
                 'methods' => $methods,
                 'providers' => MomoPromptService::PROVIDERS,
@@ -77,6 +78,7 @@ final class SellController extends Controller
                     'cancel' => route('point-of-sale.sales.cancel', ['sale' => '__SALE__']),
                     'held' => route('point-of-sale.sell.held'),
                     'receipt' => route('point-of-sale.sales.show', ['sale' => '__SALE__']),
+                    'print' => route('point-of-sale.receipts.print', ['sale' => '__SALE__']),
                 ],
             ],
         ]);

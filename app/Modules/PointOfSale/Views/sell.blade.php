@@ -94,7 +94,8 @@
                     <p class="text-muted-foreground">Sale <span class="font-semibold" x-text="done.number"></span> complete</p>
                     <p class="text-3xl font-bold" x-show.important="done.change_given > 0" x-text="'Change ' + money(done.change_given)"></p>
                     <div class="flex justify-center gap-2">
-                        <a class="kt-btn kt-btn-outline" x-bind:href="config.urls.receipt.replace('__SALE__', done.uuid)" target="_blank">Receipt</a>
+                        <a class="kt-btn kt-btn-outline" x-bind:href="config.urls.print.replace('__SALE__', done.uuid)" target="_blank">Print receipt</a>
+                        <a class="kt-btn kt-btn-outline" x-bind:href="config.urls.receipt.replace('__SALE__', done.uuid)" target="_blank">Email or text</a>
                         <button type="button" class="kt-btn kt-btn-primary" x-on:click="newSale()">New sale</button>
                     </div>
                 </div>
@@ -161,6 +162,8 @@
             </template>
         </div></div>
     </div>
+
+    <iframe x-ref="printer" class="hidden" title="Receipt printer"></iframe>
 
     {{-- Manager PIN --}}
     <div x-show.important="approvalOpen" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
@@ -298,11 +301,15 @@
                 return true;
             },
             approve() { this.approvalOpen = false; const retry = this.pendingAction; this.pendingAction = null; if (retry) { retry(); } },
+            printed(sale) {
+                if (this.config.autoPrint && this.$refs.printer) { this.$refs.printer.src = this.config.urls.print.replace('__SALE__', sale.uuid); }
+                return sale;
+            },
             async complete() {
                 this.busy = true; this.error = '';
                 const body = this.withApproval({ register_id: this.config.registerId, client_reference: this.clientReference, ...this.basket(), contact_id: null, payments: this.finalPayments() });
                 try {
-                    this.done = (await this.call(this.config.urls.complete, { method: 'POST', body: JSON.stringify(body) })).sale;
+                    this.done = this.printed((await this.call(this.config.urls.complete, { method: 'POST', body: JSON.stringify(body) })).sale);
                 } catch (e) {
                     if (! this.needsApproval(e, () => this.complete())) { this.error = e.message; this.payOpen = e.message !== OFFLINE; }
                 } finally { this.busy = false; }
@@ -319,7 +326,7 @@
                 } finally { this.busy = false; }
             },
             watchMomo(sale) {
-                if (sale.status === 'completed') { this.done = sale; this.momo = null; return; }
+                if (sale.status === 'completed') { this.done = this.printed(sale); this.momo = null; return; }
                 if (sale.payments.some((p) => p.method === 'momo_prompt' && p.status === 'failed')) { this.momo.failed = 'The customer did not approve, or the payment failed.'; return; }
                 if (Date.now() - this.momo.started > 120000) { this.momo.failed = 'No answer after two minutes. Check again, or take another payment.'; return; }
                 setTimeout(() => this.momo && ! this.momo.failed && this.checkMomo(), 3000);

@@ -28,6 +28,8 @@ final class SaveSettingsRequest extends FormRequest
             'refunds_need_approval' => ['sometimes', 'boolean'],
             'receipt_header' => ['nullable', 'string', 'max:500'],
             'receipt_footer' => ['nullable', 'string', 'max:500'],
+            'receipt_width' => ['sometimes', Rule::in(['58', '80', 58, 80])],
+            'auto_print' => ['sometimes', 'boolean'],
             'accounts' => ['sometimes', 'array'],
             'accounts.*' => ['nullable', 'integer'],
         ];

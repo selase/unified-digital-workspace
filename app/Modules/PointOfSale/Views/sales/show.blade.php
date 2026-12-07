@@ -51,6 +51,14 @@
         </dl>
     </div></div>
 
+    @can('pos.sell')
+        <div class="kt-card"><div class="kt-card-content grid gap-3 text-sm sm:grid-cols-3 sm:items-end">
+            <a href="{{ route('point-of-sale.receipts.print', $sale->uuid) }}" target="_blank" class="kt-btn kt-btn-sm kt-btn-outline">Print receipt</a>
+            <form method="POST" action="{{ route('point-of-sale.receipts.email', $sale->uuid) }}" class="flex gap-2">@csrf<input name="email" type="email" required placeholder="Email the receipt" class="kt-input"><button type="submit" class="kt-btn kt-btn-sm kt-btn-outline">Send</button></form>
+            <form method="POST" action="{{ route('point-of-sale.receipts.sms', $sale->uuid) }}" class="flex gap-2">@csrf<input name="phone" type="tel" required placeholder="Text the receipt" class="kt-input"><button type="submit" class="kt-btn kt-btn-sm kt-btn-outline">Send</button></form>
+        </div></div>
+    @endcan
+
     @if($sale->refunds->isNotEmpty())
         <div class="rounded-lg bg-muted/30 p-4 text-sm">Returns:
             @foreach($sale->refunds as $refund)<a class="underline" href="{{ route('point-of-sale.sales.show', $refund->uuid) }}">{{ $refund->number }}</a> ({{ Money::format($refund->total) }})@if(! $loop->last), @endif @endforeach
