@@ -63,6 +63,7 @@ return [
             'hr' => ['name' => 'HR Management', 'GHS' => 1000.00, 'USD' => 80.00, 'modules' => ['hrms-core'], 'features' => []],
             'home_care' => ['name' => 'Home Care', 'GHS' => 650.00, 'USD' => 55.00, 'modules' => ['beneficiaries', 'home-care'], 'features' => [], 'requires' => ['hr']],
             'payroll' => ['name' => 'Payroll', 'GHS' => 750.00, 'USD' => 60.00, 'modules' => ['payroll'], 'features' => [], 'requires' => ['hr']],
+            'point_of_sale' => ['name' => 'Point of Sale', 'GHS' => 350.00, 'USD' => 30.00, 'modules' => ['point-of-sale'], 'features' => [], 'requires' => ['finance']],
             'quality' => ['name' => 'Quality & Safety', 'GHS' => 1000.00, 'USD' => 80.00, 'modules' => ['incident-management', 'quality-monitoring'], 'features' => []],
             'facilities' => ['name' => 'Facilities', 'GHS' => 500.00, 'USD' => 40.00, 'modules' => ['facilities-management'], 'features' => []],
             'commerce' => ['name' => 'Commerce', 'GHS' => 750.00, 'USD' => 60.00, 'modules' => ['store', 'vendor-marketplace'], 'features' => ['commerce']],

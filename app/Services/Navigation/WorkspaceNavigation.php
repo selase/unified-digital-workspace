@@ -954,6 +954,23 @@ final class WorkspaceNavigation
                     ],
                 ],
             ],
+            'point-of-sale' => [
+                'label' => 'Point of Sale',
+                'icon' => 'ki-filled ki-shop',
+                'permission' => 'pos.view',
+                'home_route' => 'point-of-sale.index',
+                'sidebar' => [
+                    ['label' => 'Point of Sale', 'route' => 'point-of-sale.index'],
+                ],
+                'top_menu' => [
+                    [
+                        'label' => 'Point of Sale',
+                        'items' => [
+                            ['label' => 'Point of Sale', 'route' => 'point-of-sale.index'],
+                        ],
+                    ],
+                ],
+            ],
             'beneficiaries' => [
                 'label' => 'Beneficiaries',
                 'icon' => 'ki-filled ki-user-square',

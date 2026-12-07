@@ -28,6 +28,7 @@
         'workflow-automation.index',
         'payroll.index',
         'home-care.index',
+        'point-of-sale.index',
     ];
 @endphp
 
