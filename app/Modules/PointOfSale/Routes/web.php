@@ -36,8 +36,12 @@ Route::get('/shifts/{shift}', [ShiftController::class, 'show'])->name('shifts.sh
 Route::post('/shifts/{shift}/cash', [ShiftController::class, 'cash'])->name('shifts.cash');
 Route::post('/shifts/{shift}/close', [ShiftController::class, 'close'])->name('shifts.close');
 
+Route::get('/sales', [SaleController::class, 'index'])->name('sales.index');
 Route::post('/sales', [SaleController::class, 'store'])->name('sales.store');
 Route::post('/sales/momo', [SaleController::class, 'startMomo'])->name('sales.momo');
 Route::get('/sales/{sale}/status', [SaleController::class, 'status'])->name('sales.status');
 Route::post('/sales/{sale}/pay', [SaleController::class, 'payPending'])->name('sales.pay');
 Route::post('/sales/{sale}/cancel', [SaleController::class, 'cancel'])->name('sales.cancel');
+Route::get('/sales/{sale}', [SaleController::class, 'show'])->name('sales.show');
+Route::post('/sales/{sale}/void', [SaleController::class, 'void'])->name('sales.void');
+Route::post('/sales/{sale}/refund', [SaleController::class, 'refund'])->name('sales.refund');
