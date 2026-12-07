@@ -19,7 +19,10 @@ final class Kernel extends ConsoleKernel
     protected function schedule(Schedule $schedule): void
     {
         // $schedule->command('inspire')->hourly();
-        $schedule->command(RunHealthChecksCommand::class)->everyMinute();
+        if (config('scheduling.health_checks_enabled')) {
+            $schedule->command(RunHealthChecksCommand::class)->everyMinute();
+        }
+
         $schedule->command('backup:clean')->daily()->at('01:00')
             ->withoutOverlapping()
             ->before(fn () => $this->assertBackupDestinationConfigured());
