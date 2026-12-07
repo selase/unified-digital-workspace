@@ -15,6 +15,9 @@ final class PosRegister extends Model
     use BelongsToTenant;
     use HasUuid;
 
+    /** Active registers included in the Point of Sale package. */
+    public const INCLUDED_ACTIVE = 2;
+
     protected $table = 'pos_registers';
 
     protected $guarded = ['id'];
