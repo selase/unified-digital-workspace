@@ -28,9 +28,9 @@ beforeEach(function (): void {
     ]);
 });
 
-it('bundles all twenty-seven module quickstarts', function (): void {
+it('bundles all twenty-eight module quickstarts', function (): void {
     $guide = File::get(base_path('docs/MODULE_QUICKSTARTS.md'));
-    expect(preg_match_all('/^## \d+\./m', $guide))->toBe(27);
+    expect(preg_match_all('/^## \d+\./m', $guide))->toBe(28);
 });
 
 it('redirects guests to login without reading the guide', function (string $url): void {

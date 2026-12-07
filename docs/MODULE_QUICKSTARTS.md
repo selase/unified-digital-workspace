@@ -353,6 +353,20 @@ _Source: `app/Modules/Payroll/Routes/web.php`; `Services/PayrollRunService.php`;
 
 _Source: `app/Modules/HomeCare/Routes/web.php`; `Services/SchedulingService.php`; home care views._
 
+## 28. Point of Sale: tills, shifts and sales (paid add-on)
+
+1. **Enable:** Point of Sale needs Finance. Enable Finance first, then Point of Sale. An administrator can run `php artisan pos:grant-permissions your-organisation` to give the admin roles every Point of Sale permission and create a Cashier role (view, sell, own shift).
+2. **Setup:** the first visit to Point of Sale opens the setup page. Choose the kind of business (Shop, Supermarket, Pharmacy, Restaurant or Service counter) and whether shelf prices include tax. The kind sets sensible features (barcodes, weighed items, prescription notes and so on); change them any time under Settings. Under Settings also set your own approval PIN if you approve voids, refunds and large discounts, the receipt text and paper width (58 or 80 mm), which Finance account each payment method posts to, and the cash difference that alerts managers.
+3. **Tills and items:** add your tills under Tills (two are included; each receipt number starts with the till's prefix). Under Items, add what you sell: each item is a Finance item, with a shelf price, a category, a barcode and an optional quick key. Stock-tracked items reduce stock on each sale.
+4. **Open a shift:** a cashier opens Sell, picks the till and enters the opening float. Only one shift can be open on a till.
+5. **Sell:** search, scan or tap a quick key, adjust quantities and discounts, then take payment: cash (with change), card or manual mobile money with a reference, a Paystack mobile money prompt to the customer's phone, or a split. Baskets can be held and resumed. Receipts print, or go by email or SMS with a link to a web copy. Voids within the same shift and returns afterwards are under Sales; anything beyond a cashier's own limits needs a manager's PIN.
+6. **Close and approve:** at the end of the day the cashier records drops and pay-outs, counts the cash and closes the shift. A manager approves it under Shifts. Approval posts one journal to Finance for the shift (takings by payment method, sales by income account, tax, and any over or short), which you find under Finance, Journals, with the till and date in its memo.
+7. **Reports and alerts:** Reports shows sales by day, item, category, cashier, till or payment method for any period, with CSV export, and items that have not sold. Managers are alerted to a large over or short, a shift left open for more than 16 hours, and a mobile money prompt still pending after 10 minutes; choose who is told under Alert Settings.
+
+**Limits:** no offline selling (the sell screen needs a connection), no restaurant tables or kitchen tickets, no barcode label printing and no customer display yet. Cost of sales is not posted until inventory costing exists. Mobile money prompts need your Paystack account connected in Finance settings.
+
+_Source: `app/Modules/PointOfSale/Routes/web.php`; `Services/SaleService.php`, `ShiftService.php`, `PosLedger.php`; point of sale views._
+
 ## When something does not work
 
 - **403 / forbidden:** confirm you are signed in to the correct organisation. Ask an administrator to check the action permission, role assignment, employee/account link and department, ownership or participant restrictions. Report the module and action that failed. A hidden approval button may reflect permissions or lifecycle state.

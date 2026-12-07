@@ -29,6 +29,7 @@ Independent optional module subscriptions, per organisation per month:
 - Facilities: **GHS 500 / USD 40**.
 - Commerce: **GHS 750 / USD 60**, for Store and Vendor Marketplace, with commerce eligibility; no HR or quality prerequisite.
 - Real Estate: **GHS 500 / USD 40**, independent of Commerce.
+- Point of Sale: **GHS 350 / USD 30**, with 2 registers (tills); each extra register **GHS 75 / USD 6**. Requires Finance. No offline selling.
 
 Module subscriptions remain payable while selected even with no logins. No per-module user surcharge is added. Core, access and module prices are recommendations, not a validated profitability or supplier-cost model; confirm delivery costs and support effort before making a customer offer. Onboarding, custom development, dedicated hosting/support commitments and payment-provider fees need separate scope and quotes. No clinical patient record, laboratory, prescribing or pharmacy system is implied.
 

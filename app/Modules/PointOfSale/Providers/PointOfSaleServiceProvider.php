@@ -6,6 +6,7 @@ namespace App\Modules\PointOfSale\Providers;
 
 use App\Modules\Concerns\ModuleServiceProvider;
 use App\Modules\Finance\Events\GatewayChargeSucceeded;
+use App\Modules\PointOfSale\Console\GrantPosPermissions;
 use App\Modules\PointOfSale\Console\WatchShiftsAndPayments;
 use App\Modules\PointOfSale\Listeners\ConfirmMomoPayment;
 use Illuminate\Support\Facades\Event;
@@ -32,6 +33,6 @@ final class PointOfSaleServiceProvider extends ModuleServiceProvider
 
     protected function registerCommands(): void
     {
-        $this->commands([WatchShiftsAndPayments::class]);
+        $this->commands([WatchShiftsAndPayments::class, GrantPosPermissions::class]);
     }
 }
