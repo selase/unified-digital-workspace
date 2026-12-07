@@ -7,8 +7,11 @@ namespace App\Modules\PointOfSale\Http\Controllers;
 use App\Http\Controllers\Controller;
 use App\Modules\PointOfSale\Http\Controllers\Concerns\ResolvesPosTenant;
 use App\Modules\PointOfSale\Http\Requests\SaveSettingsRequest;
+use App\Modules\PointOfSale\Http\Requests\SetPinRequest;
 use App\Modules\PointOfSale\Http\Requests\SetupRequest;
 use App\Modules\PointOfSale\Models\PosRegister;
+use App\Modules\PointOfSale\Models\PosStaffPin;
+use App\Modules\PointOfSale\Services\ManagerApproval;
 use App\Modules\PointOfSale\Services\PosSettings;
 use App\Modules\PointOfSale\Support\Presets;
 use Illuminate\Http\RedirectResponse;
@@ -38,11 +41,24 @@ final class SettingsController extends Controller
         return redirect()->route('point-of-sale.index')->with('success', 'Point of Sale is ready.');
     }
 
+    /** A manager's PIN, typed on a cashier's screen to approve discounts, voids and refunds. */
+    public function pin(SetPinRequest $request, ManagerApproval $approvals): RedirectResponse
+    {
+        $approvals->setPin($this->tenantId($request), $request->user(), (string) $request->validated('pin'));
+
+        return back()->with('success', 'Your approval PIN is set.');
+    }
+
+    /** Managers change the settings; anyone who approves at the till sets their PIN here. */
     public function edit(Request $request): View
     {
-        $tenantId = $this->allow($request, 'pos.manage');
+        abort_unless($request->user()?->can('pos.manage') || $request->user()?->can('pos.approve'), 403);
+        $tenantId = $this->tenantId($request);
 
-        return view('point-of-sale::settings', ['settings' => $this->settings->for($tenantId)]);
+        return view('point-of-sale::settings', [
+            'settings' => $this->settings->for($tenantId),
+            'hasPin' => PosStaffPin::query()->where('tenant_id', $tenantId)->where('user_id', (string) $request->user()?->uuid)->exists(),
+        ]);
     }
 
     public function update(SaveSettingsRequest $request): RedirectResponse

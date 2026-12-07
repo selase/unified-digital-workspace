@@ -6,6 +6,7 @@ use App\Modules\PointOfSale\Http\Controllers\CategoryController;
 use App\Modules\PointOfSale\Http\Controllers\HomeController;
 use App\Modules\PointOfSale\Http\Controllers\ItemController;
 use App\Modules\PointOfSale\Http\Controllers\RegisterController;
+use App\Modules\PointOfSale\Http\Controllers\SaleController;
 use App\Modules\PointOfSale\Http\Controllers\SettingsController;
 use App\Modules\PointOfSale\Http\Controllers\ShiftController;
 use Illuminate\Support\Facades\Route;
@@ -14,6 +15,7 @@ Route::get('/', [HomeController::class, 'index'])->name('index');
 Route::post('/setup', [SettingsController::class, 'setup'])->name('setup');
 Route::get('/settings', [SettingsController::class, 'edit'])->name('settings.edit');
 Route::put('/settings', [SettingsController::class, 'update'])->name('settings.update');
+Route::post('/settings/pin', [SettingsController::class, 'pin'])->name('settings.pin');
 
 Route::get('/registers', [RegisterController::class, 'index'])->name('registers.index');
 Route::post('/registers', [RegisterController::class, 'store'])->name('registers.store');
@@ -33,3 +35,5 @@ Route::post('/shifts', [ShiftController::class, 'store'])->name('shifts.store');
 Route::get('/shifts/{shift}', [ShiftController::class, 'show'])->name('shifts.show');
 Route::post('/shifts/{shift}/cash', [ShiftController::class, 'cash'])->name('shifts.cash');
 Route::post('/shifts/{shift}/close', [ShiftController::class, 'close'])->name('shifts.close');
+
+Route::post('/sales', [SaleController::class, 'store'])->name('sales.store');

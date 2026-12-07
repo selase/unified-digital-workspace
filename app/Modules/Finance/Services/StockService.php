@@ -59,17 +59,49 @@ final class StockService
     public function applyDocument(FinInvoice $document, ?string $userId = null): void
     {
         $isCredit = $document->type === FinInvoice::TYPE_CREDIT_NOTE;
-        $totals = $this->trackedTotals($document);
 
-        foreach ($totals as $itemId => $thousandths) {
-            $item = FinItem::query()->lockForUpdate()->findOrFail($itemId);
-            if (! $isCredit && $this->onHand($item) < $thousandths) {
+        $this->applyLines(
+            (string) $document->tenant_id,
+            $this->trackedTotals($document),
+            $isCredit ? 'return' : 'sale',
+            (string) $document->type,
+            (int) $document->id,
+            ($isCredit ? 'Credit note ' : 'Invoice ').$document->number,
+            $document->issue_date,
+            allowNegative: false,
+            userId: $userId,
+        );
+    }
+
+    /**
+     * Takes sold quantities out of stock (`sale`) or puts them back (`return`), for any selling document:
+     * invoices, credit notes and till sales. Untracked items are skipped. Item rows are locked in id order
+     * so two sales of the same items cannot deadlock or both take the last unit. Call inside a transaction.
+     *
+     * @param  array<int, int>  $quantitiesByItemId  positive quantities in thousandths, keyed by Finance item id
+     */
+    public function applyLines(string $tenantId, array $quantitiesByItemId, string $kind, string $sourceType, int $sourceId, string $note, CarbonInterface $date, bool $allowNegative = false, ?string $userId = null): void
+    {
+        if (! in_array($kind, ['sale', 'return'], true)) {
+            throw new DomainException('Stock can only be sold or returned here.');
+        }
+        ksort($quantitiesByItemId);
+
+        foreach ($quantitiesByItemId as $itemId => $thousandths) {
+            if ($thousandths <= 0) {
+                continue;
+            }
+            $item = FinItem::query()->where('tenant_id', $tenantId)->lockForUpdate()->findOrFail($itemId);
+            if (! $item->track_stock) {
+                continue;
+            }
+            if ($kind === 'sale' && ! $allowNegative && $this->onHand($item) < $thousandths) {
                 throw new DomainException('Not enough stock of '.$item->name.': '.number_format($this->onHand($item) / 1000, 3).' on hand, '.number_format($thousandths / 1000, 3).' needed.');
             }
             FinStockMovement::query()->create([
-                'tenant_id' => $document->tenant_id, 'item_id' => $itemId, 'moved_on' => $document->issue_date->toDateString(),
-                'quantity_thousandths' => $isCredit ? $thousandths : -$thousandths, 'kind' => $isCredit ? 'return' : 'sale',
-                'source_type' => $document->type, 'source_id' => $document->id, 'note' => ($isCredit ? 'Credit note ' : 'Invoice ').$document->number, 'created_by' => $userId,
+                'tenant_id' => $tenantId, 'item_id' => $itemId, 'moved_on' => $date->toDateString(),
+                'quantity_thousandths' => $kind === 'return' ? $thousandths : -$thousandths, 'kind' => $kind,
+                'source_type' => $sourceType, 'source_id' => $sourceId, 'note' => $note, 'created_by' => $userId,
             ]);
         }
     }

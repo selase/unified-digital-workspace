@@ -131,6 +131,21 @@ describe('Stock rules', function (): void {
         $levels = $stock->levels($tenant->id);
         expect($levels->firstWhere('item.name', 'Water filter')['low'])->toBeTrue()->and($levels->firstWhere('item.name', 'Retired')['low'])->toBeFalse();
     });
+
+    test('shared stock-out takes sold lines out, refuses to oversell unless told to allow it, and puts returns back', function (): void {
+        [, $tenant] = createStockContext();
+        $stock = app(StockService::class);
+        $item = stockItem($tenant);
+        $untracked = stockItem($tenant, 'Advice', false);
+
+        $stock->applyLines($tenant->id, [$item->id => 4_000, $untracked->id => 1_000], 'sale', 'pos_sale', 1, 'Sale R1-00001', CarbonImmutable::today());
+        expect($stock->onHand($item))->toBe(6_000)->and(FinStockMovement::query()->where('item_id', $untracked->id)->count())->toBe(0)
+            ->and(fn () => $stock->applyLines($tenant->id, [$item->id => 7_000], 'sale', 'pos_sale', 2, 'Sale R1-00002', CarbonImmutable::today()))->toThrow(DomainException::class, 'Not enough stock of Water filter');
+
+        $stock->applyLines($tenant->id, [$item->id => 7_000], 'sale', 'pos_sale', 3, 'Sale R1-00003', CarbonImmutable::today(), allowNegative: true);
+        $stock->applyLines($tenant->id, [$item->id => 2_000], 'return', 'pos_sale', 4, 'Return R1-00004', CarbonImmutable::today());
+        expect($stock->onHand($item))->toBe(1_000);
+    });
 });
 
 describe('Stock screens', function (): void {

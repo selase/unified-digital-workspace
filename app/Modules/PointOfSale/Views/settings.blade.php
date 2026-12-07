@@ -14,6 +14,7 @@
 
     @include('point-of-sale::partials-alerts')
 
+    @can('pos.manage')
     <form method="POST" action="{{ route('point-of-sale.settings.update') }}" class="flex flex-col gap-6"
           x-data="{ preset: @js(old('preset', $settings->preset)), current: @js($settings->preset), features: @js($settings->features ?? []), defaults: @js(collect(Presets::TYPES)->mapWithKeys(fn ($t) => [$t => Presets::defaults($t)])) }"
           x-effect="if (preset !== current) { features = { ...defaults[preset] }; current = preset }">
@@ -57,5 +58,19 @@
 
         <div><button type="submit" class="kt-btn kt-btn-primary">Save settings</button></div>
     </form>
+    @endcan
+
+    @can('pos.approve')
+        <form method="POST" action="{{ route('point-of-sale.settings.pin') }}" class="kt-card"><div class="kt-card-content grid gap-3 text-sm sm:grid-cols-3 sm:items-end">
+            @csrf
+            <div class="sm:col-span-3">
+                <h2 class="font-semibold">My approval PIN</h2>
+                <p class="text-xs text-muted-foreground">You type this on a cashier's screen to approve a large discount, a void or a refund. {{ $hasPin ? 'You have a PIN; saving replaces it.' : 'You have not set one yet.' }}</p>
+            </div>
+            <label class="grid gap-1 text-xs">New PIN (4 to 6 digits)<input name="pin" type="password" inputmode="numeric" pattern="[0-9]{4,6}" required autocomplete="new-password" class="kt-input"></label>
+            <label class="grid gap-1 text-xs">Type it again<input name="pin_confirmation" type="password" inputmode="numeric" pattern="[0-9]{4,6}" required autocomplete="new-password" class="kt-input"></label>
+            <button type="submit" class="kt-btn kt-btn-sm kt-btn-outline">Save PIN</button>
+        </div></form>
+    @endcan
 </div>
 @endsection
