@@ -1,0 +1,61 @@
+@extends('layouts.metronic.app')
+
+@section('title', 'Point of Sale settings')
+
+@php use App\Modules\PointOfSale\Support\Presets; @endphp
+
+@section('content')
+<div class="flex flex-col gap-6">
+    <div>
+        <a href="{{ route('point-of-sale.index') }}" class="text-xs text-muted-foreground">← Point of Sale</a>
+        <h1 class="text-xl font-bold text-foreground">Point of Sale settings</h1>
+        <p class="text-xs text-muted-foreground">Choosing a business type sets the switches below to that type's defaults. You can then turn any single feature on or off. Turning a feature off hides it; nothing recorded with it is deleted.</p>
+    </div>
+
+    @include('point-of-sale::partials-alerts')
+
+    <form method="POST" action="{{ route('point-of-sale.settings.update') }}" class="flex flex-col gap-6"
+          x-data="{ preset: @js(old('preset', $settings->preset)), current: @js($settings->preset), features: @js($settings->features ?? []), defaults: @js(collect(Presets::TYPES)->mapWithKeys(fn ($t) => [$t => Presets::defaults($t)])) }"
+          x-effect="if (preset !== current) { features = { ...defaults[preset] }; current = preset }">
+        @csrf @method('PUT')
+
+        <div class="kt-card"><div class="kt-card-content grid gap-4">
+            <label class="grid max-w-sm gap-1 text-sm">Kind of business
+                <select name="preset" x-model="preset" class="kt-input">
+                    @foreach(Presets::LABELS as $type => $label)<option value="{{ $type }}">{{ $label }}</option>@endforeach
+                </select>
+            </label>
+            <div class="grid gap-2 sm:grid-cols-2">
+                @foreach(Presets::FEATURE_LABELS as $feature => $label)
+                    <label class="flex items-start gap-2 rounded-lg bg-muted/30 p-3 text-sm">
+                        <input type="checkbox" name="features[{{ $feature }}]" value="1" x-model="features.{{ $feature }}" @checked($settings->features[$feature] ?? false) class="mt-1">
+                        <span>{{ $label }}</span>
+                    </label>
+                @endforeach
+            </div>
+        </div></div>
+
+        <div class="kt-card"><div class="kt-card-content grid gap-4 sm:grid-cols-2">
+            <label class="flex items-center gap-2 text-sm"><input type="hidden" name="prices_include_tax" value="0"><input type="checkbox" name="prices_include_tax" value="1" @checked($settings->prices_include_tax)> Shelf prices include tax</label>
+            <label class="flex items-center gap-2 text-sm"><input type="hidden" name="refunds_need_approval" value="0"><input type="checkbox" name="refunds_need_approval" value="1" @checked($settings->refunds_need_approval)> Refunds need a manager's approval</label>
+            <label class="grid gap-1 text-sm">Round cash totals
+                <select name="cash_rounding" class="kt-input">
+                    <option value="none" @selected($settings->cash_rounding === 'none')>No rounding</option>
+                    <option value="ten_pesewas" @selected($settings->cash_rounding === 'ten_pesewas')>To the nearest 10 pesewas</option>
+                </select>
+            </label>
+            <label class="grid gap-1 text-sm">Largest discount a cashier may give without approval (%)
+                <input type="number" name="discount_limit_percent" min="0" max="100" step="0.5" value="{{ $settings->discount_limit_bp / 100 }}" class="kt-input">
+            </label>
+            <label class="grid gap-1 text-sm sm:col-span-2">Receipt header
+                <textarea name="receipt_header" rows="2" maxlength="500" class="kt-input">{{ $settings->receipt_header }}</textarea>
+            </label>
+            <label class="grid gap-1 text-sm sm:col-span-2">Receipt footer
+                <textarea name="receipt_footer" rows="2" maxlength="500" class="kt-input">{{ $settings->receipt_footer }}</textarea>
+            </label>
+        </div></div>
+
+        <div><button type="submit" class="kt-btn kt-btn-primary">Save settings</button></div>
+    </form>
+</div>
+@endsection
