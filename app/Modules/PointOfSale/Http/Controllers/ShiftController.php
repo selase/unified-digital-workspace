@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\PointOfSale\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Modules\Finance\Models\FinAccount;
 use App\Modules\Finance\Services\FinanceSettings;
 use App\Modules\Finance\Support\Money;
 use App\Modules\PointOfSale\Http\Controllers\Concerns\ResolvesPosTenant;
@@ -68,6 +69,7 @@ final class ShiftController extends Controller
             'currency' => $currency,
             'denominations' => self::DENOMINATIONS[$currency] ?? self::DENOMINATIONS['GHS'],
             'canAct' => $this->mayAct($request, $model),
+            'expenseAccounts' => FinAccount::query()->where('tenant_id', $tenantId)->where('type', 'expense')->where('is_active', true)->orderBy('code')->get(),
         ]);
     }
 
@@ -77,7 +79,7 @@ final class ShiftController extends Controller
         abort_unless($this->mayAct($request, $model), 403);
 
         try {
-            $this->shifts->cashMovement($model, $request->user(), (string) $request->validated('kind'), Money::toMinor($request->validated('amount')), (string) $request->validated('reason'));
+            $this->shifts->cashMovement($model, $request->user(), (string) $request->validated('kind'), Money::toMinor($request->validated('amount')), (string) $request->validated('reason'), $request->validated('account_id') !== null ? (int) $request->validated('account_id') : null);
         } catch (DomainException $exception) {
             return back()->withErrors(['amount' => $exception->getMessage()]);
         }
@@ -97,6 +99,19 @@ final class ShiftController extends Controller
         }
 
         return redirect()->route('point-of-sale.shifts.show', $closed->uuid)->with('success', 'Shift closed.');
+    }
+
+    public function approve(Request $request, string $shift): RedirectResponse
+    {
+        $model = $this->find($this->allow($request, 'pos.approve'), $shift);
+
+        try {
+            $this->shifts->approve($model, $request->user());
+        } catch (DomainException $exception) {
+            return back()->withErrors(['approve' => $exception->getMessage()]);
+        }
+
+        return back()->with('success', 'Shift approved and posted to the books.');
     }
 
     /** A cashier acts on their own shift; someone with pos.approve may act on any. */

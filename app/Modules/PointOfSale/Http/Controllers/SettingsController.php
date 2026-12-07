@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\PointOfSale\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Modules\Finance\Models\FinAccount;
 use App\Modules\PointOfSale\Http\Controllers\Concerns\ResolvesPosTenant;
 use App\Modules\PointOfSale\Http\Requests\SaveSettingsRequest;
 use App\Modules\PointOfSale\Http\Requests\SetPinRequest;
@@ -12,6 +13,7 @@ use App\Modules\PointOfSale\Http\Requests\SetupRequest;
 use App\Modules\PointOfSale\Models\PosRegister;
 use App\Modules\PointOfSale\Models\PosStaffPin;
 use App\Modules\PointOfSale\Services\ManagerApproval;
+use App\Modules\PointOfSale\Services\PosLedger;
 use App\Modules\PointOfSale\Services\PosSettings;
 use App\Modules\PointOfSale\Support\Presets;
 use Illuminate\Http\RedirectResponse;
@@ -22,6 +24,18 @@ use Illuminate\View\View;
 final class SettingsController extends Controller
 {
     use ResolvesPosTenant;
+
+    /** Ledger accounts the owner may point elsewhere; blank keeps the default. */
+    public const ACCOUNT_LABELS = [
+        'cash' => 'Cash takings',
+        'card' => 'Card and other takings',
+        'momo_prompt' => 'Mobile money prompts (Paystack)',
+        'momo_manual' => 'Mobile money transfers',
+        'income_default' => 'Sales income (items without their own)',
+        'tax' => 'Tax collected',
+        'over_short' => 'Cash over and short',
+        'bank' => 'Cash taken to the bank',
+    ];
 
     public function __construct(private readonly PosSettings $settings) {}
 
@@ -57,6 +71,8 @@ final class SettingsController extends Controller
 
         return view('point-of-sale::settings', [
             'settings' => $this->settings->for($tenantId),
+            'ledgerAccounts' => FinAccount::query()->where('tenant_id', $tenantId)->where('is_active', true)->orderBy('code')->get(),
+            'defaultAccounts' => $request->user()?->can('pos.manage') ? app(PosLedger::class)->accounts($tenantId, withMapping: false) : [],
             'hasPin' => PosStaffPin::query()->where('tenant_id', $tenantId)->where('user_id', (string) $request->user()?->uuid)->exists(),
         ]);
     }
@@ -77,6 +93,11 @@ final class SettingsController extends Controller
             'refunds_need_approval' => $request->boolean('refunds_need_approval'),
             'receipt_header' => $request->validated('receipt_header'),
             'receipt_footer' => $request->validated('receipt_footer'),
+            'accounts' => collect((array) $request->validated('accounts', $settings->accounts ?? []))
+                ->only(array_keys(self::ACCOUNT_LABELS))
+                ->map(fn ($id): ?int => $id !== null && FinAccount::query()->where('tenant_id', $tenantId)->whereKey($id)->exists() ? (int) $id : null)
+                ->filter()
+                ->all(),
         ]);
 
         return redirect()->route('point-of-sale.settings.edit')->with('success', 'Settings saved.');

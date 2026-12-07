@@ -56,6 +56,21 @@
             </label>
         </div></div>
 
+        <div class="kt-card"><div class="kt-card-content grid gap-3 text-sm sm:grid-cols-2">
+            <div class="sm:col-span-2">
+                <h2 class="font-semibold">Where shifts are posted in the books</h2>
+                <p class="text-xs text-muted-foreground">Approving a shift posts one journal. Leave these as they are unless your accountant uses other accounts.</p>
+            </div>
+            @foreach(App\Modules\PointOfSale\Http\Controllers\SettingsController::ACCOUNT_LABELS as $key => $label)
+                <label class="grid gap-1 text-xs">{{ $label }}
+                    <select name="accounts[{{ $key }}]" class="kt-input">
+                        <option value="">Default{{ isset($defaultAccounts[$key]) ? ': '.$defaultAccounts[$key]->code.' '.$defaultAccounts[$key]->name : '' }}</option>
+                        @foreach($ledgerAccounts as $account)<option value="{{ $account->id }}" @selected((int) ($settings->accounts[$key] ?? 0) === $account->id)>{{ $account->code }} {{ $account->name }}</option>@endforeach
+                    </select>
+                </label>
+            @endforeach
+        </div></div>
+
         <div><button type="submit" class="kt-btn kt-btn-primary">Save settings</button></div>
     </form>
     @endcan

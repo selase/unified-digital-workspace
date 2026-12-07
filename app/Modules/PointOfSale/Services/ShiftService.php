@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Modules\PointOfSale\Services;
 
 use App\Models\User;
+use App\Modules\Finance\Models\FinAccount;
+use App\Modules\Finance\Services\LedgerService;
 use App\Modules\PointOfSale\Models\PosCashMovement;
 use App\Modules\PointOfSale\Models\PosPayment;
 use App\Modules\PointOfSale\Models\PosRegister;
@@ -22,6 +24,8 @@ final class ShiftService
 {
     /** Sales whose payments count towards the shift: voided, failed and unpaid sales do not. */
     public const COUNTED_STATUSES = [PosSale::STATUS_COMPLETED, PosSale::STATUS_REFUNDED, PosSale::STATUS_PART_REFUNDED];
+
+    public function __construct(private readonly PosLedger $ledger, private readonly LedgerService $journals) {}
 
     public function open(PosRegister $register, User $user, int $float): PosShift
     {
@@ -53,7 +57,8 @@ final class ShiftService
         }
     }
 
-    public function cashMovement(PosShift $shift, User $user, string $kind, int $amount, string $reason): PosCashMovement
+    /** A pay-out may name the expense account it is booked to; otherwise it goes to cash over and short. */
+    public function cashMovement(PosShift $shift, User $user, string $kind, int $amount, string $reason, ?int $accountId = null): PosCashMovement
     {
         $this->assertOpen($shift);
         if (! array_key_exists($kind, PosCashMovement::KINDS)) {
@@ -72,6 +77,7 @@ final class ShiftService
             'kind' => $kind,
             'amount' => $amount,
             'reason' => mb_trim($reason),
+            'account_id' => $kind === 'pay_out' && $accountId !== null && FinAccount::query()->where('tenant_id', $shift->tenant_id)->whereKey($accountId)->exists() ? $accountId : null,
             'user_id' => (string) $user->uuid,
         ]);
     }
@@ -107,6 +113,34 @@ final class ShiftService
                 'difference' => $counted - $expected,
                 'notes' => $notes !== null && mb_trim($notes) !== '' ? mb_trim($notes) : null,
             ]);
+
+            return $locked;
+        });
+    }
+
+    /**
+     * A manager checks a closed shift and posts it to the books as one summary journal. Approving again does nothing.
+     */
+    public function approve(PosShift $shift, User $approver): PosShift
+    {
+        if (! $approver->can('pos.approve')) {
+            throw new DomainException('Only someone who can approve shifts can do this.');
+        }
+
+        return DB::connection('tenant')->transaction(function () use ($shift, $approver): PosShift {
+            $locked = PosShift::query()->whereKey($shift->id)->lockForUpdate()->with('register')->firstOrFail();
+            if ($locked->status === PosShift::STATUS_POSTED) {
+                return $locked;
+            }
+            if ($locked->status !== PosShift::STATUS_CLOSED) {
+                throw new DomainException('Close the shift before approving it.');
+            }
+            $date = ($locked->closed_at ?? now())->copy()->startOfDay();
+            $lines = $this->ledger->journalLines($locked);
+            $journal = count($lines) >= 2
+                ? $this->journals->post((string) $locked->tenant_id, $date, $lines, $locked->register?->name.' shift close '.$date->format('j M Y'), 'pos_shift', (int) $locked->id, (string) $approver->uuid)
+                : null;
+            $locked->update(['status' => PosShift::STATUS_POSTED, 'approved_by' => (string) $approver->uuid, 'approved_at' => now(), 'journal_id' => $journal?->id]);
 
             return $locked;
         });

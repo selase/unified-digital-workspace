@@ -45,3 +45,4 @@ Route::post('/sales/{sale}/cancel', [SaleController::class, 'cancel'])->name('sa
 Route::get('/sales/{sale}', [SaleController::class, 'show'])->name('sales.show');
 Route::post('/sales/{sale}/void', [SaleController::class, 'void'])->name('sales.void');
 Route::post('/sales/{sale}/refund', [SaleController::class, 'refund'])->name('sales.refund');
+Route::post('/shifts/{shift}/approve', [ShiftController::class, 'approve'])->name('shifts.approve');

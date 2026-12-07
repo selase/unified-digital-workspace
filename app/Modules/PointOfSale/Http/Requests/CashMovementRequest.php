@@ -22,6 +22,7 @@ final class CashMovementRequest extends FormRequest
             'kind' => ['required', Rule::in(array_keys(PosCashMovement::KINDS))],
             'amount' => ['required', 'numeric', 'gt:0', 'max:100000000'],
             'reason' => ['required', 'string', 'max:255'],
+            'account_id' => ['nullable', 'integer'],
         ];
     }
 

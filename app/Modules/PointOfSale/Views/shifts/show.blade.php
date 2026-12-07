@@ -51,11 +51,12 @@
                 @endforelse
             </ul>
             @if($isOpen && $canAct)
-                <form method="POST" action="{{ route('point-of-sale.shifts.cash', $shift->uuid) }}" class="mt-3 grid gap-2 sm:grid-cols-4 sm:items-end">
+                <form method="POST" action="{{ route('point-of-sale.shifts.cash', $shift->uuid) }}" class="mt-3 grid gap-2 sm:grid-cols-2 sm:items-end" x-data="{ kind: 'pay_in' }">
                     @csrf
-                    <select name="kind" class="kt-input">@foreach(PosCashMovement::KINDS as $kind => $label)<option value="{{ $kind }}">{{ $label }}</option>@endforeach</select>
+                    <select name="kind" x-model="kind" class="kt-input">@foreach(PosCashMovement::KINDS as $kind => $label)<option value="{{ $kind }}">{{ $label }}</option>@endforeach</select>
                     <input name="amount" type="number" step="0.01" min="0.01" required placeholder="Amount" class="kt-input">
                     <input name="reason" required maxlength="255" placeholder="What for" class="kt-input">
+                    <select name="account_id" x-show.important="kind === 'pay_out'" class="kt-input"><option value="">Book to cash over and short</option>@foreach($expenseAccounts as $account)<option value="{{ $account->id }}">{{ $account->code }} {{ $account->name }}</option>@endforeach</select>
                     <button type="submit" class="kt-btn kt-btn-sm kt-btn-outline">Record</button>
                 </form>
             @endif
@@ -64,6 +65,16 @@
 
     @if($shift->notes)
         <div class="rounded-lg bg-muted/30 p-4 text-sm"><span class="text-xs text-muted-foreground">Notes:</span> {{ $shift->notes }}</div>
+    @endif
+
+    @if($shift->status === 'closed')
+        @can('pos.approve')
+            <form method="POST" action="{{ route('point-of-sale.shifts.approve', $shift->uuid) }}" class="kt-card"><div class="kt-card-content flex flex-wrap items-center justify-between gap-3 text-sm">
+                @csrf
+                <p class="text-muted-foreground">Check the count and the takings above. Approving posts the shift to the books as one journal.</p>
+                <button type="submit" class="kt-btn kt-btn-sm kt-btn-primary">Approve shift</button>
+            </div></form>
+        @endcan
     @endif
 
     @if($isOpen && $canAct)
