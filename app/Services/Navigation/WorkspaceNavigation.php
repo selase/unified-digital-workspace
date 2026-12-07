@@ -961,6 +961,7 @@ final class WorkspaceNavigation
                 'home_route' => 'point-of-sale.index',
                 'sidebar' => [
                     ['label' => 'Point of Sale', 'route' => 'point-of-sale.index'],
+                    ['label' => 'Shifts', 'route' => 'point-of-sale.shifts.index', 'active_patterns' => ['point-of-sale.shifts.*']],
                     ['label' => 'Items', 'route' => 'point-of-sale.items.index', 'permission' => 'pos.items.manage', 'active_patterns' => ['point-of-sale.items.*']],
                     ['label' => 'Tills', 'route' => 'point-of-sale.registers.index', 'permission' => 'pos.manage'],
                     ['label' => 'Settings', 'route' => 'point-of-sale.settings.edit', 'permission' => 'pos.manage'],
@@ -970,6 +971,7 @@ final class WorkspaceNavigation
                         'label' => 'Point of Sale',
                         'items' => [
                             ['label' => 'Point of Sale', 'route' => 'point-of-sale.index'],
+                            ['label' => 'Shifts', 'route' => 'point-of-sale.shifts.index'],
                             ['label' => 'Items', 'route' => 'point-of-sale.items.index', 'permission' => 'pos.items.manage'],
                             ['label' => 'Tills', 'route' => 'point-of-sale.registers.index', 'permission' => 'pos.manage'],
                             ['label' => 'Settings', 'route' => 'point-of-sale.settings.edit', 'permission' => 'pos.manage'],
