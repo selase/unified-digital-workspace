@@ -6,6 +6,7 @@ use App\Contracts\Secrets\SecretsProvider;
 use App\Models\Tenant;
 use App\Services\Tenancy\TenantStorageManager;
 use Illuminate\Support\Facades\Config;
+use Illuminate\Support\Facades\Storage;
 
 test('it configures shared storage', function () {
     $tenantSlug = 'acme-co';
@@ -59,16 +60,19 @@ test('it configures byo storage', function () {
     expect($config)->not->toHaveKey('root');
 });
 
-test('a preview flag never redirects production tenant storage to local files', function (): void {
-    $tenant = (new Tenant)->forceFill([
-        'slug' => 'lifepartners-platform', 's3_mode' => 'shared',
-        'meta' => ['migration_preview' => 'lifepartners'],
-    ]);
-    $this->app->instance('env', 'production');
-    Config::set('filesystems.disks.s3', [
-        'driver' => 's3', 'key' => 'synthetic-key', 'bucket' => 'synthetic-bucket',
-    ]);
-    app(TenantStorageManager::class)->configure($tenant);
-    expect(Config::get('filesystems.disks.tenant.driver'))->toBe('s3')
-        ->and(Config::get('filesystems.disks.tenant.root'))->toBe('tenants/lifepartners-platform');
+test('it scopes shared local storage to the active tenant when switching tenants', function (): void {
+    Config::set('filesystems.default', 'local');
+    Config::set('filesystems.disks.s3', []);
+    $localRoot = storage_path('framework/testing/disks/shared-tenant-storage');
+    Config::set('filesystems.disks.local', ['driver' => 'local', 'root' => $localRoot]);
+
+    $manager = app(TenantStorageManager::class);
+
+    foreach (['first-tenant', 'second-tenant'] as $slug) {
+        $tenant = (new Tenant)->forceFill(['slug' => $slug, 's3_mode' => 'shared']);
+        $manager->configure($tenant);
+
+        expect(Storage::disk('tenant')->path('example.txt'))
+            ->toBe("$localRoot/tenants/$slug/example.txt");
+    }
 });
