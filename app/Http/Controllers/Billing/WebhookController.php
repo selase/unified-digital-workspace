@@ -167,6 +167,18 @@ final class WebhookController extends Controller
 
             return $this->paystackResponse($request, ['status' => 'donation_recorded'], 'donation');
         }
+        if (data_get($result, 'metadata.type') === 'pos_sale' && is_string($posTenantId = data_get($result, 'metadata.tenant_id'))) {
+            // A shop customer approved a till's mobile money prompt through the shared Paystack account; Point of Sale completes the sale.
+            try {
+                event(new \App\Modules\Finance\Events\GatewayChargeSucceeded($posTenantId, $reference));
+            } catch (Throwable $error) {
+                report($error);
+
+                return $this->paystackResponse($request, ['error' => 'Till sale not recorded'], 'pos_sale_error', 500);
+            }
+
+            return $this->paystackResponse($request, ['status' => 'pos_sale_recorded'], 'pos_sale');
+        }
         $invoiceId = data_get($result, 'metadata.invoice_id');
         $application = data_get($result, 'metadata.application');
         if ($application !== null && $application !== 'udworkspace') {

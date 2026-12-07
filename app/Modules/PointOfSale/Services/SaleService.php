@@ -99,8 +99,38 @@ final class SaleService
         return $sale;
     }
 
-    /** Takes the sold items out of stock and marks the sale completed. Shared by every way a sale is paid. */
-    public function finalize(PosSale $sale, ?string $userId = null): PosSale
+    /**
+     * Pays a sale still waiting for payment (a mobile money prompt that failed or was abandoned) at the counter.
+     *
+     * @param  list<array{method: string, amount: int, tendered?: int|null, reference?: string|null}>  $payments
+     */
+    public function payPending(PosSale $sale, User $cashier, array $payments): PosSale
+    {
+        $settled = DB::connection('tenant')->transaction(function () use ($sale, $cashier, $payments): PosSale {
+            $locked = PosSale::query()->whereKey($sale->id)->lockForUpdate()->firstOrFail();
+            if ($locked->status !== PosSale::STATUS_PENDING_PAYMENT) {
+                return $locked;
+            }
+            if ($locked->payments()->whereIn('status', [PosPayment::PENDING, PosPayment::PAID])->exists()) {
+                throw new DomainException('A mobile money payment is still waiting on this sale. Check its status first.');
+            }
+            $settled = $this->settlePayments((string) $locked->tenant_id, $this->totalsOf($locked), $payments);
+            foreach ($settled['rows'] as $payment) {
+                $locked->payments()->create(['tenant_id' => $locked->tenant_id, 'received_by' => (string) $cashier->uuid, 'status' => PosPayment::PAID, ...$payment]);
+            }
+            $locked->update(['rounding' => $settled['rounding'], 'paid_total' => $settled['due'], 'change_given' => $settled['change']]);
+
+            return $this->finalize($locked, (string) $cashier->uuid);
+        });
+
+        return $settled;
+    }
+
+    /**
+     * Takes the sold items out of stock and marks the sale completed. Shared by every way a sale is paid.
+     * Money already taken by a gateway cannot be refused, so `$forceAllowNegative` lets stock go below zero then.
+     */
+    public function finalize(PosSale $sale, ?string $userId = null, bool $forceAllowNegative = false): PosSale
     {
         $quantities = [];
         foreach ($sale->lines()->get() as $line) {
@@ -117,7 +147,7 @@ final class SaleService
             (int) $sale->id,
             'Sale '.$sale->number,
             now(),
-            allowNegative: $this->settings->enabled((string) $sale->tenant_id, 'allow_negative_stock'),
+            allowNegative: $forceAllowNegative || $this->settings->enabled((string) $sale->tenant_id, 'allow_negative_stock'),
             userId: $userId,
         );
         $sale->update(['status' => PosSale::STATUS_COMPLETED, 'completed_at' => now()]);
@@ -162,6 +192,12 @@ final class SaleService
     public function existing(string $tenantId, string $clientReference): ?PosSale
     {
         return PosSale::query()->where('tenant_id', $tenantId)->where('client_reference', $clientReference)->first();
+    }
+
+    /** The stored totals of a recorded sale, for settling its payment later. */
+    private function totalsOf(PosSale $sale): BasketTotals
+    {
+        return new BasketTotals([], (int) $sale->subtotal, (int) $sale->discount_total, (int) $sale->tax_total, (int) $sale->total, 0);
     }
 
     /**

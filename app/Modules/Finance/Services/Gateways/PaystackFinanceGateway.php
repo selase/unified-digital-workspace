@@ -55,6 +55,7 @@ final class PaystackFinanceGateway implements FinancePaymentGateway
 
         return [
             'paid' => $response->json('data.status') === 'success',
+            'status' => (string) $response->json('data.status', 'pending'),
             'amount' => (int) $response->json('data.amount', 0),
             'currency' => mb_strtoupper((string) $response->json('data.currency', '')),
             'reference' => (string) $response->json('data.reference', $reference),
@@ -84,6 +85,30 @@ final class PaystackFinanceGateway implements FinancePaymentGateway
             'amount' => (int) $response->json('data.amount', 0),
             'reference' => (string) $response->json('data.reference', $reference),
             'message' => (string) ($response->json('data.gateway_response') ?: $response->json('message') ?: 'The charge was not completed.'),
+        ];
+    }
+
+    public function chargeMobileMoney(string $tenantId, string $email, int $amountMinor, string $currency, string $phone, string $provider, string $reference, array $metadata): array
+    {
+        if (! in_array($provider, ['mtn', 'vod', 'atl'], true)) {
+            throw new DomainException('Choose MTN, Telecel or AirtelTigo.');
+        }
+
+        $response = Http::withToken($this->requireSecret($tenantId))->timeout(30)->post(self::BASE_URL.'/charge', [
+            'email' => $email,
+            'amount' => $amountMinor,
+            'currency' => $currency,
+            'reference' => $reference,
+            'metadata' => $metadata,
+            'mobile_money' => ['phone' => $phone, 'provider' => $provider],
+        ]);
+
+        $displayText = $response->json('data.display_text') ?: $response->json('data.message') ?: $response->json('message');
+
+        return [
+            'status' => $response->successful() ? (string) $response->json('data.status', 'pending') : 'failed',
+            'reference' => (string) $response->json('data.reference', $reference),
+            'display_text' => is_string($displayText) ? $displayText : null,
         ];
     }
 

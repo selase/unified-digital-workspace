@@ -37,3 +37,7 @@ Route::post('/shifts/{shift}/cash', [ShiftController::class, 'cash'])->name('shi
 Route::post('/shifts/{shift}/close', [ShiftController::class, 'close'])->name('shifts.close');
 
 Route::post('/sales', [SaleController::class, 'store'])->name('sales.store');
+Route::post('/sales/momo', [SaleController::class, 'startMomo'])->name('sales.momo');
+Route::get('/sales/{sale}/status', [SaleController::class, 'status'])->name('sales.status');
+Route::post('/sales/{sale}/pay', [SaleController::class, 'payPending'])->name('sales.pay');
+Route::post('/sales/{sale}/cancel', [SaleController::class, 'cancel'])->name('sales.cancel');

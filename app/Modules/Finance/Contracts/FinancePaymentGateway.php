@@ -23,7 +23,9 @@ interface FinancePaymentGateway
     /**
      * `authorization` describes the card used, so a reusable one can be kept (with the donor's consent) for later charges.
      *
-     * @return array{paid: bool, amount: int, currency: string, reference: string, metadata: array<string, mixed>, authorization: array{code: string|null, reusable: bool, last4: string|null, brand: string|null}}
+     * `status` is the gateway's own word for the charge (for Paystack: success, failed, abandoned, pending, ongoing...).
+     *
+     * @return array{paid: bool, status: string, amount: int, currency: string, reference: string, metadata: array<string, mixed>, authorization: array{code: string|null, reusable: bool, last4: string|null, brand: string|null}}
      */
     public function verify(string $tenantId, string $reference): array;
 
@@ -34,6 +36,15 @@ interface FinancePaymentGateway
      * @return array{paid: bool, amount: int, reference: string, message: string}
      */
     public function chargeAuthorization(string $tenantId, string $email, int $amountMinor, string $currency, string $authorizationCode, string $reference, array $metadata): array;
+
+    /**
+     * Sends a payment prompt to the customer's phone. `status` is the gateway's answer: for Paystack usually
+     * `pay_offline` (waiting for the customer to approve), `success`, or `failed`.
+     *
+     * @param  array<string, string>  $metadata
+     * @return array{status: string, reference: string, display_text: string|null}
+     */
+    public function chargeMobileMoney(string $tenantId, string $email, int $amountMinor, string $currency, string $phone, string $provider, string $reference, array $metadata): array;
 
     /**
      * Payouts from the gateway to the organisation's bank, newest first.
