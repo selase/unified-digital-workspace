@@ -7,6 +7,7 @@ use App\Modules\PointOfSale\Http\Controllers\HomeController;
 use App\Modules\PointOfSale\Http\Controllers\ItemController;
 use App\Modules\PointOfSale\Http\Controllers\RegisterController;
 use App\Modules\PointOfSale\Http\Controllers\SaleController;
+use App\Modules\PointOfSale\Http\Controllers\SellController;
 use App\Modules\PointOfSale\Http\Controllers\SettingsController;
 use App\Modules\PointOfSale\Http\Controllers\ShiftController;
 use Illuminate\Support\Facades\Route;
@@ -46,3 +47,16 @@ Route::get('/sales/{sale}', [SaleController::class, 'show'])->name('sales.show')
 Route::post('/sales/{sale}/void', [SaleController::class, 'void'])->name('sales.void');
 Route::post('/sales/{sale}/refund', [SaleController::class, 'refund'])->name('sales.refund');
 Route::post('/shifts/{shift}/approve', [ShiftController::class, 'approve'])->name('shifts.approve');
+
+Route::prefix('sell')->name('sell.')->group(function (): void {
+    Route::get('/', [SellController::class, 'index'])->name('index');
+    Route::get('/search', [SellController::class, 'search'])->name('search');
+    Route::get('/barcode/{code}', [SellController::class, 'barcode'])->name('barcode');
+    Route::post('/quote', [SellController::class, 'quote'])->name('quote');
+    Route::post('/complete', [SaleController::class, 'store'])->name('complete');
+    Route::post('/momo', [SaleController::class, 'startMomo'])->name('momo');
+    Route::get('/momo/{sale}', [SaleController::class, 'status'])->name('momo.status');
+    Route::get('/held', [SellController::class, 'heldIndex'])->name('held');
+    Route::post('/held', [SellController::class, 'hold'])->name('held.store');
+    Route::delete('/held/{held}', [SellController::class, 'take'])->name('held.take');
+});

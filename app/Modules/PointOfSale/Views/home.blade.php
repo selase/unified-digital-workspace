@@ -9,7 +9,10 @@
             <h1 class="text-xl font-bold text-foreground">Point of Sale</h1>
             <p class="text-xs text-muted-foreground">{{ App\Modules\PointOfSale\Support\Presets::LABELS[$settings->preset] ?? $settings->preset }}</p>
         </div>
-        @can('pos.manage')<a href="{{ route('point-of-sale.settings.edit') }}" class="kt-btn kt-btn-sm kt-btn-outline">Settings</a>@endcan
+        <div class="flex gap-2">
+            @can('pos.sell')<a href="{{ route('point-of-sale.sell.index') }}" class="kt-btn kt-btn-sm kt-btn-primary">Start selling</a>@endcan
+            @can('pos.manage')<a href="{{ route('point-of-sale.settings.edit') }}" class="kt-btn kt-btn-sm kt-btn-outline">Settings</a>@endcan
+        </div>
     </div>
 
     @include('point-of-sale::partials-alerts')

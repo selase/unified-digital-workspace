@@ -54,6 +54,10 @@ final class ShiftController extends Controller
             return back()->withErrors(['register_id' => $exception->getMessage()]);
         }
 
+        if ($request->input('return_to') === 'sell') {
+            return redirect()->route('point-of-sale.sell.index', ['register' => $register->id])->with('success', 'Shift opened on '.$register->name.'.');
+        }
+
         return redirect()->route('point-of-sale.shifts.show', $shift->uuid)->with('success', 'Shift opened on '.$register->name.'.');
     }
 
