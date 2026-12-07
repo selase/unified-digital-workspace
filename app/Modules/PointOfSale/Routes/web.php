@@ -7,6 +7,7 @@ use App\Modules\PointOfSale\Http\Controllers\HomeController;
 use App\Modules\PointOfSale\Http\Controllers\ItemController;
 use App\Modules\PointOfSale\Http\Controllers\ReceiptController;
 use App\Modules\PointOfSale\Http\Controllers\RegisterController;
+use App\Modules\PointOfSale\Http\Controllers\ReportController;
 use App\Modules\PointOfSale\Http\Controllers\SaleController;
 use App\Modules\PointOfSale\Http\Controllers\SellController;
 use App\Modules\PointOfSale\Http\Controllers\SettingsController;
@@ -65,3 +66,4 @@ Route::prefix('sell')->name('sell.')->group(function (): void {
 Route::get('/receipts/{sale}/print', [ReceiptController::class, 'print'])->name('receipts.print');
 Route::post('/receipts/{sale}/email', [ReceiptController::class, 'email'])->name('receipts.email');
 Route::post('/receipts/{sale}/sms', [ReceiptController::class, 'sms'])->name('receipts.sms');
+Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');

@@ -53,6 +53,7 @@ final class Kernel extends ConsoleKernel
         $schedule->command('homecare:alert-reviews')->dailyAt('07:15')->withoutOverlapping();
         $schedule->command('homecare:generate-visits')->dailyAt('06:30')->withoutOverlapping();
         $schedule->command('homecare:watch-visits')->everyFiveMinutes()->withoutOverlapping();
+        $schedule->command('pos:watch')->everyFifteenMinutes()->withoutOverlapping();
         $schedule->command('homecare:purge-locations')->dailyAt('03:20')->withoutOverlapping();
 
         // Incident Management

@@ -30,6 +30,7 @@ final class SaveSettingsRequest extends FormRequest
             'receipt_footer' => ['nullable', 'string', 'max:500'],
             'receipt_width' => ['sometimes', Rule::in(['58', '80', 58, 80])],
             'auto_print' => ['sometimes', 'boolean'],
+            'difference_alert' => ['sometimes', 'numeric', 'min:0', 'max:1000000'],
             'accounts' => ['sometimes', 'array'],
             'accounts.*' => ['nullable', 'integer'],
         ];

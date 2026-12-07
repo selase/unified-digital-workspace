@@ -95,6 +95,7 @@ final class SettingsController extends Controller
             'receipt_footer' => $request->validated('receipt_footer'),
             'receipt_width' => (int) $request->validated('receipt_width', $settings->receipt_width),
             'auto_print' => $request->boolean('auto_print'),
+            'difference_alert' => $request->has('difference_alert') ? (int) round(((float) $request->validated('difference_alert')) * 100) : $settings->difference_alert,
             'accounts' => collect((array) $request->validated('accounts', $settings->accounts ?? []))
                 ->only(array_keys(self::ACCOUNT_LABELS))
                 ->map(fn ($id): ?int => $id !== null && FinAccount::query()->where('tenant_id', $tenantId)->whereKey($id)->exists() ? (int) $id : null)

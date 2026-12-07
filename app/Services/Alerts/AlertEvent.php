@@ -52,6 +52,15 @@ final class AlertEvent
 
     public const HOMECARE_VISIT_REVIEW = 'homecare.visit_review';
 
+    /** A till shift was closed with cash over or short by more than the organisation's threshold. */
+    public const POS_SHIFT_DIFFERENCE = 'pos.shift_difference';
+
+    /** A till shift has been open for more than 16 hours. */
+    public const POS_SHIFT_OPEN_LONG = 'pos.shift_open_long';
+
+    /** A mobile money prompt at the till has waited more than 10 minutes. */
+    public const POS_MOMO_PENDING = 'pos.momo_pending';
+
     /** @return array<string, array{label: string, description: string}> */
     public static function all(): array
     {
@@ -76,6 +85,9 @@ final class AlertEvent
             self::HOMECARE_VISIT_NOT_CLOSED => ['label' => 'Visit not checked out', 'description' => 'A caregiver checked in but did not check out after the visit was due to end.'],
             self::HOMECARE_VISIT_INCIDENT => ['label' => 'Incident reported on a visit', 'description' => 'A caregiver flagged an incident during a home care visit.'],
             self::HOMECARE_VISIT_REVIEW => ['label' => 'Visit work needs a look', 'description' => 'Work a caregiver recorded could not be applied to a visit and is waiting for a coordinator.'],
+            self::POS_SHIFT_DIFFERENCE => ['label' => 'Till cash over or short', 'description' => 'A Point of Sale shift was closed with the counted cash different from what was expected by more than your limit.'],
+            self::POS_SHIFT_OPEN_LONG => ['label' => 'Till shift left open', 'description' => 'A Point of Sale shift has been open for more than 16 hours.'],
+            self::POS_MOMO_PENDING => ['label' => 'Mobile money payment waiting', 'description' => 'A mobile money prompt sent from a till has not been approved or declined after 10 minutes.'],
             self::CREDENTIAL_EXPIRING => ['label' => 'Staff credential expiring', 'description' => 'A licence, clearance, screening or training record is within 60 days of expiry, or has expired.'],
         ];
     }

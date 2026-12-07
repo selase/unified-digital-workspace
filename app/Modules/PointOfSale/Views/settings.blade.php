@@ -48,6 +48,9 @@
             <label class="grid gap-1 text-sm">Largest discount a cashier may give without approval (%)
                 <input type="number" name="discount_limit_percent" min="0" max="100" step="0.5" value="{{ $settings->discount_limit_bp / 100 }}" class="kt-input">
             </label>
+            <label class="grid gap-1 text-sm">Alert managers when a shift's cash is over or short by more than
+                <input type="number" name="difference_alert" min="0" step="0.01" value="{{ $settings->difference_alert / 100 }}" class="kt-input">
+            </label>
             <label class="grid gap-1 text-sm">Receipt paper
                 <select name="receipt_width" class="kt-input">
                     <option value="80" @selected((int) $settings->receipt_width === 80)>80 mm</option>
